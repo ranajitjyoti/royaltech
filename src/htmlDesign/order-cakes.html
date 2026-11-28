@@ -421,6 +421,37 @@
             padding: 16px 20px;
             flex-shrink: 0;
         }
+        .custom-item-details { margin-bottom: 14px; }
+        .custom-item-details[hidden] { display: none; }
+        .custom-item-details summary {
+            color: #1a3d2b; font-size: 0.85rem; font-weight: 600;
+            cursor: pointer; list-style-position: inside;
+        }
+        .custom-item-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .custom-item-form label,
+        .custom-item-form button { grid-column: 1 / -1; }
+        .custom-item-form label { font-size: 0.72rem; color: #4a7c5e; }
+        .custom-item-form input {
+            width: 100%; padding: 8px 10px;
+            border: 1px solid #cfe3d6; border-radius: 7px;
+            font: inherit; font-size: 0.82rem;
+        }
+        .custom-item-form input:focus { outline: 2px solid #2e8b57; outline-offset: 1px; }
+        .custom-item-form .custom-item-field { min-width: 0; }
+        .custom-item-form .custom-item-field label { display: block; margin-bottom: 4px; }
+        .btn-add-more {
+            width: 100%; padding: 10px; margin-bottom: 8px;
+            background: #e8f5ee; color: #1a3d2b;
+            border: 1px solid #cfe3d6; border-radius: 10px;
+            font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        }
+        .btn-add-more:hover:not(:disabled) { background: #d4edda; }
+        .btn-checkout:disabled, .btn-add-more:disabled { opacity: 0.55; cursor: not-allowed; }
         .drawer-total {
             display: flex; justify-content: space-between; align-items: center;
             margin-bottom: 14px;
@@ -1428,7 +1459,26 @@
                 <span>Total</span>
                 <strong id="drawerTotal">₹ 0</strong>
             </div>
-            <button class="btn-checkout">Proceed to Checkout</button>
+            <details class="custom-item-details" id="customItemDetails" hidden>
+                <summary>Add an unlisted item</summary>
+                <form class="custom-item-form" id="customItemForm">
+                    <div class="custom-item-field">
+                        <label for="customItemName">Item name</label>
+                        <input id="customItemName" name="name" type="text" maxlength="120" required>
+                    </div>
+                    <div class="custom-item-field">
+                        <label for="customItemPrice">Price (₹)</label>
+                        <input id="customItemPrice" name="price" type="number" min="0" step="0.01" inputmode="decimal" required>
+                    </div>
+                    <div class="custom-item-field">
+                        <label for="customItemQuantity">Quantity</label>
+                        <input id="customItemQuantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" required>
+                    </div>
+                    <button class="btn-add-more" type="submit">Add Unlisted Item</button>
+                </form>
+            </details>
+            <button class="btn-add-more" id="addMoreItems" type="button" disabled>Add More Items</button>
+            <button class="btn-checkout" type="button" disabled>Proceed to Checkout</button>
         </div>
     </div>
 
@@ -1502,12 +1552,32 @@
             const drawerOverlay = document.getElementById('drawerOverlay');
             const drawerItems = document.getElementById('drawerItems');
             const drawerTotal = document.getElementById('drawerTotal');
+            const checkoutButton = document.querySelector('.btn-checkout');
+            const addMoreItemsButton = document.getElementById('addMoreItems');
+            const customItemDetails = document.getElementById('customItemDetails');
+            const customItemForm = document.getElementById('customItemForm');
 
             // cartData: key = cake name, value = { qty, price, imgSrc }
             const cartData = {};
+            let isAddingMoreItems = false;
+            let customItemSequence = 0;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
+
+            function escapeHtml(value) {
+                return String(value).replace(/[&<>"']/g, character => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[character]);
+            }
+
+            function getItemName(key, item) {
+                return item.name || key;
+            }
 
             function parsePrice(value) {
                 const cleaned = String(value ?? '').replace(/[^\d.]/g, '');
@@ -1540,11 +1610,17 @@
 
                 // render rows
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
+                checkoutButton.disabled = !entries.length || isAddingMoreItems;
+                addMoreItemsButton.disabled = !entries.length;
+                customItemDetails.hidden = !entries.length;
                 if (!entries.length) {
                     drawerItems.innerHTML = '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
                     return;
                 }
-                drawerItems.innerHTML = entries.map(([name, v]) => `
+                drawerItems.innerHTML = entries.map(([key, v]) => {
+                    const name = escapeHtml(getItemName(key, v));
+                    const safeKey = escapeHtml(key);
+                    return `
                     <div class="drawer-item">
                         ${v.imgSrc ? `<img src="${v.imgSrc}" alt="${name}">` : '<div class="drawer-item-placeholder" aria-hidden="true">📦</div>'}
                         <div class="drawer-item-info">
@@ -1554,18 +1630,27 @@
                         <div class="drawer-item-right">
                                 <div class="di-subtotal">${v.price === null ? 'Price on request' : formatRupees(v.qty * v.price)}</div>
                             <div class="di-qty">
-                                <button data-name="${name}" data-action="minus">−</button>
+                                <button data-key="${safeKey}" data-action="minus" aria-label="Decrease quantity of ${name}">−</button>
                                 <span>${v.qty}</span>
-                                <button data-name="${name}" data-action="plus">+</button>
+                                <button data-key="${safeKey}" data-action="plus" aria-label="Increase quantity of ${name}">+</button>
                             </div>
-                            <button class="di-remove" data-name="${name}">Remove</button>
+                            <button class="di-remove" data-key="${safeKey}">Remove</button>
                         </div>
-                    </div>`).join('');
+                    </div>`;
+                }).join('');
 
                 // drawer remove buttons
                 drawerItems.querySelectorAll('.di-remove').forEach(b => {
                     b.addEventListener('click', () => {
-                        const name = b.dataset.name;
+                        const key = b.dataset.key;
+                        const item = cartData[key];
+                        if (!item) return;
+                        if (item.isCustom) {
+                            delete cartData[key];
+                            syncDrawer();
+                            return;
+                        }
+                        const name = key;
                         const card = [...document.querySelectorAll('.cake-card')]
                             .find(c => c.querySelector('h3').textContent === name);
                         if (!card) return;
@@ -1592,8 +1677,21 @@
                 // drawer qty buttons sync back to cards
                 drawerItems.querySelectorAll('.di-qty button').forEach(b => {
                     b.addEventListener('click', () => {
-                        const name   = b.dataset.name;
+                        const key    = b.dataset.key;
                         const action = b.dataset.action;
+                        const item   = cartData[key];
+                        if (item?.isCustom) {
+                            if (action === 'plus') {
+                                item.qty += 1;
+                            } else if (item.qty > 1) {
+                                item.qty -= 1;
+                            } else {
+                                delete cartData[key];
+                            }
+                            syncDrawer();
+                            return;
+                        }
+                        const name   = key;
                         const card   = [...document.querySelectorAll('.cake-card')]
                             .find(c => c.querySelector('h3').textContent === name);
                         if (!card) return;
@@ -1649,18 +1747,20 @@
                     }
                 }
                 function updateCartCount(count) {
+                    if (count > getCount()) isAddingMoreItems = false;
                     setCount(count);
                     setDisplayCount(count);
-                    cartData[name] = { qty: count, price, imgSrc, unit };
+                    cartData[name] = { name, qty: count, price, imgSrc, unit };
                     syncDrawer();
                 }
 
                 addBtn.addEventListener('click', () => {
+                    isAddingMoreItems = false;
                     setCount(qtyStep);
                     setDisplayCount(qtyStep);
                     addBtn.style.display = 'none';
                     qty.classList.add('show');
-                    cartData[name] = { qty: qtyStep, price, imgSrc, unit };
+                    cartData[name] = { name, qty: qtyStep, price, imgSrc, unit };
                     syncDrawer();
                 });
 
@@ -1706,6 +1806,38 @@
             }
             initializeCartCards();
             document.addEventListener('catalog:products-updated', initializeCartCards);
+
+            addMoreItemsButton.addEventListener('click', () => {
+                isAddingMoreItems = true;
+                syncDrawer();
+                closeDrawer();
+                document.querySelector('.gallery-section')?.scrollIntoView({ behavior: 'smooth' });
+            });
+
+            customItemForm.addEventListener('submit', event => {
+                event.preventDefault();
+                const nameInput = document.getElementById('customItemName');
+                const priceInput = document.getElementById('customItemPrice');
+                const quantityInput = document.getElementById('customItemQuantity');
+                const name = nameInput.value.trim();
+                const price = Number(priceInput.value);
+                const quantity = Number(quantityInput.value);
+                if (!name || !priceInput.validity.valid || !Number.isFinite(price)
+                    || !quantityInput.validity.valid || !Number.isSafeInteger(quantity) || quantity < 1) {
+                    customItemForm.reportValidity();
+                    return;
+                }
+
+                let key;
+                do {
+                    key = `custom-${++customItemSequence}`;
+                } while (Object.prototype.hasOwnProperty.call(cartData, key));
+                cartData[key] = { name, qty: quantity, price, imgSrc: '', unit: '', isCustom: true };
+                customItemForm.reset();
+                document.getElementById('customItemQuantity').value = '1';
+                customItemDetails.open = false;
+                syncDrawer();
+            });
 
             // ── Checkout Modal ──
             const SHOP_WA = '918420290133';
@@ -1754,7 +1886,8 @@
                     '',
                     'Items:'
                 ];
-                entries.forEach(([name, item]) => {
+                entries.forEach(([key, item]) => {
+                    const name = getItemName(key, item);
                     const amount = item.price === null
                         ? 'Price on request'
                         : `Rs ${Number(item.qty * item.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -1892,8 +2025,10 @@
                 const hasUnpricedItems = entries.some(([, v]) => v.price === null);
                 const factoryTotal = totalPrice * 0.75;
                 coSummary.innerHTML =
-                    entries.map(([name, v]) =>
-                        `<div class="co-row"><span>${name} ×${v.qty}${v.unit ? ` (${v.unit})` : ''}</span><span>${v.price === null ? 'Price on request' : formatRupees(v.qty * v.price)}</span></div>`
+                    entries.map(([key, v]) => {
+                        const name = escapeHtml(getItemName(key, v));
+                        return `<div class="co-row"><span>${name} ×${v.qty}${v.unit ? ` (${escapeHtml(v.unit)})` : ''}</span><span>${v.price === null ? 'Price on request' : formatRupees(v.qty * v.price)}</span></div>`;
+                    }
                     ).join('') +
                     `<div class="co-total-row"><span>Total (MRP)</span><span>${formatRupees(totalPrice)}${hasUnpricedItems ? ' + price on request' : ''}</span></div>`;
                 document.getElementById('coFactoryNote').textContent =
@@ -1903,9 +2038,9 @@
 
             function closeCheckout() { coOverlay.classList.remove('open'); }
 
-            document.querySelector('.btn-checkout').addEventListener('click', () => {
+            checkoutButton.addEventListener('click', () => {
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
-                if (!entries.length) return;
+                if (!entries.length || isAddingMoreItems) return;
                 openCheckout();
             });
             document.getElementById('coCloseX').addEventListener('click', closeCheckout);
@@ -1916,8 +2051,8 @@
             document.getElementById('coConfirm').addEventListener('click', () => {
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
                 const totalPrice = entries.reduce((s, [, v]) => s + (v.price === null ? 0 : v.qty * v.price), 0);
-                const lines = entries.map(([name, v]) =>
-                    `  • ${name} x${v.qty}${v.unit ? ` (${v.unit})` : ''} = ${v.price === null ? 'Price on request' : `₹${Number(v.qty * v.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}`
+                const lines = entries.map(([key, v]) =>
+                    `  • ${getItemName(key, v)} x${v.qty}${v.unit ? ` (${v.unit})` : ''} = ${v.price === null ? 'Price on request' : `₹${Number(v.qty * v.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}`
                 ).join('\n');
                 const hasUnpricedItems = entries.some(([, v]) => v.price === null);
                 const msg =
@@ -1934,7 +2069,7 @@
             document.getElementById('coWhatsappOrder').addEventListener('click', () => {
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
                 if (!entries.length) return;
-                const lines = entries.map(([name, v], index) => `${index + 1}. ${name} - ${v.qty}`).join('\n');
+                const lines = entries.map(([key, v], index) => `${index + 1}. ${getItemName(key, v)} - ${v.qty}`).join('\n');
                 const message = `New Alipore order for Tomorrow\n\n${lines}`;
                 window.open(`https://wa.me/${SHOP_WA}?text=${encodeURIComponent(message)}`, '_blank');
                 closeCheckout();
@@ -1945,7 +2080,8 @@
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
                 const factoryTotal = entries.reduce((s, [, v]) => s + (v.price === null ? 0 : v.qty * v.price * 0.75), 0);
                 const hasUnpricedItems = entries.some(([, v]) => v.price === null);
-                const lines = entries.map(([name, v]) => {
+                const lines = entries.map(([key, v]) => {
+                    const name = encodeURIComponent(getItemName(key, v));
                     if (v.price === null) return `  %E2%80%A2 ${name} x${v.qty}${v.unit ? ` (${v.unit})` : ''} = %50rice%20on%20request`;
                     const unitFactory = v.price * 0.75;
                     return `  %E2%80%A2 ${name} x${v.qty}${v.unit ? ` (${v.unit})` : ''} = %E2%82%B9${Number(v.qty * unitFactory).toLocaleString('en-IN', { maximumFractionDigits: 2 })} (%E2%82%B9${Number(unitFactory).toLocaleString('en-IN', { maximumFractionDigits: 2 })} each)`;
