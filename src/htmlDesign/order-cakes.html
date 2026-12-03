@@ -784,6 +784,21 @@
         }
         .sr-add:hover { background: #1e6b40; }
         .sr-add.in-cart { background: #1a3d2b; }
+        .sr-qty-controls {
+            display: flex; align-items: center; gap: 0;
+            background: #2e8b57; border-radius: 6px; overflow: hidden;
+            flex-shrink: 0;
+        }
+        .sr-qty-controls button {
+            width: 28px; height: 28px; border: none;
+            background: none; color: #fff; font-size: 1rem;
+            font-weight: 700; cursor: pointer;
+        }
+        .sr-qty-controls button:hover { background: rgba(255,255,255,0.18); }
+        .sr-qty-controls span {
+            min-width: 24px; color: #fff; text-align: center;
+            font-size: 0.78rem; font-weight: 700;
+        }
         .sr-no-results {
             text-align: center; color: #4a7c5e;
             font-size: 0.88rem; padding: 20px 0;
@@ -2109,35 +2124,47 @@
             const searchGrid        = document.getElementById('searchGrid');
             const srLabel           = document.getElementById('srLabel');
 
-            function renderSearchResults(query) {
+            function renderSearchResults(query, pinnedCards = []) {
                 const q = query.trim().toLowerCase();
-                if (!q) {
+                if (!q && !pinnedCards.length) {
                     searchResultsWrap.classList.remove('open');
                     searchClear.style.display = 'none';
                     return;
                 }
-                searchClear.style.display = 'block';
+                searchClear.style.display = q ? 'block' : 'none';
                 const allCards = [...document.querySelectorAll('.cake-card')];
-                const matches = allCards.filter(c => !c.hidden && c.querySelector('h3').textContent.toLowerCase().includes(q));
+                const matches = q
+                    ? allCards.filter(c => !c.hidden && c.querySelector('h3').textContent.toLowerCase().includes(q))
+                    : pinnedCards;
                 searchResultsWrap.classList.add('open');
                 if (!matches.length) {
                     srLabel.textContent = '';
-                    searchGrid.innerHTML = '<div class="sr-no-results">No items found for "' + query.trim() + '"</div>';
+                    searchGrid.innerHTML = '<div class="sr-no-results"></div>';
+                    searchGrid.firstElementChild.textContent = `No items found for "${query.trim()}"`;
                     return;
                 }
-                srLabel.textContent = matches.length + ' result' + (matches.length > 1 ? 's' : '') + ' for "' + query.trim() + '"';
+                srLabel.textContent = q
+                    ? matches.length + ' result' + (matches.length > 1 ? 's' : '') + ' for "' + query.trim() + '"'
+                    : 'Added item — adjust quantity';
                 searchGrid.innerHTML = matches.map((card, i) => {
                     const name  = card.querySelector('h3').textContent;
                     const price = card.querySelector('.cake-price').textContent;
                     const img = card.querySelector('img')?.src;
-                    const inCart = !!cartData[name];
+                    const cartItem = cartData[name];
+                    const safeName = escapeHtml(name);
                     return `<div class="sr-card" data-idx="${i}">
-                        ${img ? `<img src="${img}" alt="${name}">` : '<div class="sr-placeholder" aria-hidden="true">📦</div>'}
+                        ${img ? `<img src="${escapeHtml(img)}" alt="${safeName}">` : '<div class="sr-placeholder" aria-hidden="true">📦</div>'}
                         <div class="sr-card-info">
-                            <div class="sr-name">${name}</div>
-                            <div class="sr-price">${price.trim()}</div>
+                            <div class="sr-name">${safeName}</div>
+                            <div class="sr-price">${escapeHtml(price.trim())}</div>
                         </div>
-                        <button class="sr-add${inCart ? ' in-cart' : ''}" data-name="${name}">${inCart ? '✓ Added' : '+ Add'}</button>
+                        ${cartItem
+                            ? `<div class="sr-qty-controls">
+                                <button type="button" class="sr-qty-change" data-name="${safeName}" data-action="minus" aria-label="Decrease quantity of ${safeName}">−</button>
+                                <span>${cartItem.qty}</span>
+                                <button type="button" class="sr-qty-change" data-name="${safeName}" data-action="plus" aria-label="Increase quantity of ${safeName}">+</button>
+                            </div>`
+                            : `<button type="button" class="sr-add" data-name="${safeName}">+ Add</button>`}
                     </div>`;
                 }).join('');
 
@@ -2147,17 +2174,26 @@
                         const name = btn.dataset.name;
                         const card = allCards.find(c => c.querySelector('h3').textContent === name);
                         if (!card) return;
-                        if (!cartData[name]) {
-                            card.querySelector('.btn-add-cart').click();
-                        }
-                        btn.textContent = '✓ Added';
-                        btn.classList.add('in-cart');
+                        card.querySelector('.btn-add-cart').click();
+                        searchInput.value = '';
+                        renderSearchResults('', [card]);
+                    });
+                });
+
+                searchGrid.querySelectorAll('.sr-qty-change').forEach(btn => {
+                    btn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        const name = btn.dataset.name;
+                        const card = allCards.find(c => c.querySelector('h3').textContent === name);
+                        if (!card) return;
+                        card.querySelector(btn.dataset.action === 'plus' ? '.qty-plus' : '.qty-minus').click();
+                        renderSearchResults(searchInput.value, searchInput.value ? [] : [card]);
                     });
                 });
 
                 searchGrid.querySelectorAll('.sr-card').forEach(srCard => {
                     srCard.addEventListener('click', (e) => {
-                        if (e.target.classList.contains('sr-add')) return;
+                        if (e.target.closest('.sr-add, .sr-qty-controls')) return;
                         const name = srCard.querySelector('.sr-name').textContent;
                         const card = allCards.find(c => c.querySelector('h3').textContent === name);
                         if (!card) return;
