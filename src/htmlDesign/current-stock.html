@@ -212,7 +212,7 @@
         <div class="stock-toolbar">
             <p class="stock-status" id="stockStatus" role="status" aria-live="polite">Loading current stock…</p>
             <div class="stock-actions">
-                <button class="clear-button" id="clearStock" type="button" hidden>Clear current stock</button>
+                <button class="clear-button" id="clearStock" type="button" hidden>Clear current stock (0/10)</button>
                 <button class="refresh-button" id="refreshStock" type="button">Refresh stock</button>
             </div>
         </div>
@@ -234,6 +234,7 @@
             const searchInput = document.getElementById('stockSearch');
             const stockGrid = document.getElementById('stockGrid');
             let stockItems = [];
+            let clearClickCount = 0;
 
             function requestStockAction(action) {
                 return new Promise((resolve, reject) => {
@@ -358,9 +359,21 @@
             }
 
             async function clearStock() {
-                if (!window.confirm('Clear all published current stock? This cannot be undone.')) return;
-                clearButton.disabled = true;
+                clearClickCount += 1;
+                clearButton.textContent = `Clear current stock (${clearClickCount}/10)`;
                 status.classList.remove('error');
+                if (clearClickCount < 10) {
+                    status.textContent = `Click “Clear current stock” ${10 - clearClickCount} more times to confirm.`;
+                    return;
+                }
+
+                clearClickCount = 0;
+                clearButton.textContent = 'Clear current stock (0/10)';
+                if (!window.confirm('Clear all published current stock? This cannot be undone.')) {
+                    status.textContent = 'Stock clear cancelled.';
+                    return;
+                }
+                clearButton.disabled = true;
                 status.textContent = 'Clearing current stock…';
                 try {
                     await requestStockAction('clear');
