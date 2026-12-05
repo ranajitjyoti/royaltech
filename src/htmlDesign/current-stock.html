@@ -258,13 +258,13 @@
             font-size: 1rem;
         }
         .stock-age-note {
-            margin: 4px 0 14px;
+            margin: 8px 0 0;
             color: #668271;
             font-size: 0.76rem;
         }
         .stock-age-summary {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: minmax(0, 1fr);
             gap: 10px;
         }
         .stock-age-stat {
@@ -275,10 +275,9 @@
         }
         .stock-age-stat strong {
             display: block;
-            font-size: 1.15rem;
+            font-size: 1.4rem;
         }
         .stock-age-stat span { color: #668271; font-size: 0.7rem; }
-        .stock-age-stat.expired strong { color: #b42318; }
         .stock-lots {
             display: grid;
             gap: 7px;
@@ -426,7 +425,7 @@
     <header class="stock-hero">
         <div class="stock-hero-inner">
             <h1>Current Shop Stock</h1>
-            <a class="back-link" href="./order-cakes.html?v=expiry-90s-test-20261205">Back to Order Cakes</a>
+            <a class="back-link" href="./order-cakes.html?v=expiry-3m-test-20261205">Back to Order Cakes</a>
         </div>
     </header>
 
@@ -442,10 +441,10 @@
             Updating or clearing stock requires an authorized admin sign-in.
             <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>, then return here.
         </p>
-        <section class="stock-age-overview" aria-label="Stock age summary">
-            <h2>Stock age overview</h2>
-            <p class="stock-age-note">Testing mode: 30 seconds represents one age day, and stock expires after 90 seconds. Expired stock remains in the total until manually adjusted.</p>
+        <section class="stock-age-overview" aria-label="Total current stock value">
+            <h2>Total current stock value</h2>
             <div class="stock-age-summary" id="stockAgeSummary"></div>
+            <p class="stock-age-note" id="stockValueNote" hidden>Items without a listed price are not included.</p>
         </section>
         <input class="stock-search" id="stockSearch" type="search" placeholder="Search current stock..." aria-label="Search current stock" autocomplete="off">
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
@@ -454,7 +453,7 @@
     <script type="module" src="./catalog-manager.js?v=stock-expired-removal-20261205"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const DAY_MS = 30 * 1000;
+            const DAY_MS = 60 * 1000;
             const SHELF_LIFE_MS = 3 * DAY_MS;
             const status = document.getElementById('stockStatus');
             const refreshButton = document.getElementById('refreshStock');
@@ -463,6 +462,7 @@
             const searchInput = document.getElementById('stockSearch');
             const stockGrid = document.getElementById('stockGrid');
             const stockAgeSummary = document.getElementById('stockAgeSummary');
+            const stockValueNote = document.getElementById('stockValueNote');
             let stockItems = [];
             let stockLots = [];
             let canManageStock = false;
@@ -532,7 +532,6 @@
             }
 
             function updateAgeIndicators() {
-                const counts = { fresh: 0, day1: 0, day2: 0, expired: 0 };
                 const expiredProducts = new Set();
                 const freshProducts = new Set();
                 const now = Date.now();
@@ -575,7 +574,6 @@
                     const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
                     if (expired) expiredProducts.add(productKey);
                     else freshProducts.add(productKey);
-                    counts[key] += quantity;
                 });
 
                 stockGrid.querySelectorAll('.stock-card-media').forEach(media => {
@@ -590,23 +588,30 @@
                     }
                 });
 
-                const summaryItems = [
-                    ['Today', counts.fresh],
-                    ['1 age day', counts.day1],
-                    ['2 age days', counts.day2],
-                    ['Expired', counts.expired]
-                ];
-                stockAgeSummary.replaceChildren();
-                summaryItems.forEach(([label, quantity]) => {
-                    const stat = document.createElement('div');
-                    stat.className = `stock-age-stat${label === 'Expired' ? ' expired' : ''}`;
-                    const value = document.createElement('strong');
-                    value.textContent = formatQuantity(quantity);
-                    const caption = document.createElement('span');
-                    caption.textContent = label;
-                    stat.append(value, caption);
-                    stockAgeSummary.append(stat);
+                let totalValue = 0;
+                let hasUnpricedItems = false;
+                stockItems.forEach(item => {
+                    const quantity = Number(item.quantity);
+                    const price = item.price === null || item.price === undefined
+                        ? null
+                        : Number(item.price);
+                    if (price === null || !Number.isFinite(price) || !Number.isFinite(quantity)) {
+                        hasUnpricedItems = true;
+                        return;
+                    }
+                    totalValue += price * quantity;
                 });
+
+                stockAgeSummary.replaceChildren();
+                const stat = document.createElement('div');
+                stat.className = 'stock-age-stat';
+                const value = document.createElement('strong');
+                value.textContent = formatPrice(totalValue);
+                const caption = document.createElement('span');
+                caption.textContent = 'Including expired stock';
+                stat.append(value, caption);
+                stockAgeSummary.append(stat);
+                stockValueNote.hidden = !hasUnpricedItems;
             }
 
             function createStockEditor(item) {

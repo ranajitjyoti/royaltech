@@ -351,7 +351,7 @@ begin
         raise exception 'This stock lot was already removed. Refresh and try again.';
     end if;
 
-    if lot_received_at > now() - interval '90 seconds' then
+    if lot_received_at > now() - interval '3 minutes' then
         raise exception 'This stock lot has not expired. Refresh and try again.';
     end if;
 

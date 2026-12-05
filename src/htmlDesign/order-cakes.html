@@ -28,8 +28,25 @@
             box-shadow: 0 3px 14px rgba(0,0,0,0.2);
             font: inherit; font-size: 0.82rem; font-weight: 700;
             text-decoration: none;
+            transition: top 0.2s, right 0.2s, bottom 0.2s, width 0.2s, height 0.2s, padding 0.2s, border-radius 0.2s;
         }
         .current-stock-button:hover { background: #e8f5ee; }
+        .current-stock-button.is-floating-icon {
+            top: auto;
+            right: 20px;
+            bottom: 82px;
+            width: 52px;
+            height: 52px;
+            padding: 0;
+            justify-content: center;
+            gap: 0;
+            border-radius: 50%;
+        }
+        .current-stock-button.is-floating-icon > span:first-child { font-size: 0; }
+        .current-stock-button.is-floating-icon > span:first-child::before {
+            content: '📦';
+            font-size: 1.35rem;
+        }
         .current-stock-button.has-expired {
             border-color: #b42318;
             animation: currentStockExpiredGlow 1.2s ease-in-out infinite alternate;
@@ -44,6 +61,20 @@
             font-size: 0.68rem;
             font-weight: 700;
             white-space: nowrap;
+        }
+        .current-stock-button.is-floating-icon .current-stock-alert {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            display: flex;
+            min-width: 22px;
+            height: 22px;
+            align-items: center;
+            justify-content: center;
+            padding: 0 5px;
+            border: 2px solid #fff;
+            font-size: 0.65rem;
+            line-height: 1;
         }
         .current-stock-button > span:first-child {
             position: relative;
@@ -885,13 +916,16 @@
             text-align: center; color: #4a7c5e;
             font-size: 0.88rem; padding: 20px 0;
         }
-        @media (max-width: 768px) { .search-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 768px) {
+            .search-grid { grid-template-columns: repeat(2, 1fr); }
+            .hero { padding-top: 120px; }
+        }
         @media (max-width: 480px) { .search-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
 
-    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=expiry-90s-test-20261205" aria-label="Current stock">
+    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=expiry-3m-test-20261205" aria-label="Current stock">
         <span>Current stock</span>
         <span class="current-stock-alert" id="expiredStockAlert" hidden></span>
         <svg class="current-stock-snake" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true">
@@ -1683,7 +1717,7 @@
             let customItemSequence = 0;
             let isPublishingStock = false;
             let currentStockLots = [];
-            const STOCK_SHELF_LIFE_MS = 90 * 1000;
+            const STOCK_SHELF_LIFE_MS = 3 * 60 * 1000;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
@@ -1725,25 +1759,31 @@
 
             function updateExpiredStockNotice() {
                 const now = Date.now();
-                const expiredProducts = new Set(currentStockLots
-                    .filter(lot => Number.isFinite(Date.parse(lot.received_at))
-                        && now - Date.parse(lot.received_at) >= STOCK_SHELF_LIFE_MS
-                        && Number(lot.quantity) > 0)
-                    .map(lot => lot.product_key));
-                const expiredCount = expiredProducts.size;
+                const expiredQuantity = currentStockLots.reduce((total, lot) => {
+                    const receivedAt = Date.parse(lot.received_at);
+                    const quantity = Number(lot.quantity);
+                    return Number.isFinite(receivedAt)
+                        && now - receivedAt >= STOCK_SHELF_LIFE_MS
+                        && Number.isFinite(quantity)
+                        && quantity > 0
+                        ? total + quantity
+                        : total;
+                }, 0);
+                const hasExpiredStock = expiredQuantity > 0;
+                const formattedQuantity = expiredQuantity.toLocaleString('en-IN', { maximumFractionDigits: 3 });
 
-                expiredStockAlert.hidden = expiredCount === 0;
-                expiredStockAlert.textContent = expiredCount ? `${expiredCount} expired` : '';
-                currentStockButton.classList.toggle('has-expired', expiredCount > 0);
-                currentStockSnake.hidden = expiredCount === 0;
+                expiredStockAlert.hidden = !hasExpiredStock;
+                expiredStockAlert.textContent = hasExpiredStock ? formattedQuantity : '';
+                currentStockButton.classList.toggle('has-expired', hasExpiredStock);
+                currentStockSnake.hidden = !hasExpiredStock;
                 currentStockButton.setAttribute(
                     'aria-label',
-                    expiredCount
-                        ? `Current stock — ${expiredCount} product${expiredCount === 1 ? '' : 's'} have expired stock`
+                    hasExpiredStock
+                        ? `Current stock — ${formattedQuantity} expired item${expiredQuantity === 1 ? '' : 's'}`
                         : 'Current stock'
                 );
-                currentStockButton.title = expiredCount
-                    ? `${expiredCount} product${expiredCount === 1 ? ' has' : 's have'} expired stock.`
+                currentStockButton.title = hasExpiredStock
+                    ? `${formattedQuantity} expired item${expiredQuantity === 1 ? '' : 's'}.`
                     : 'View current stock.';
             }
 
@@ -2350,7 +2390,13 @@
 
             // ── Scroll to top ──
             const btn = document.getElementById('scrollTop');
-            window.addEventListener('scroll', () => btn.classList.toggle('active', window.pageYOffset > 300));
+            function updateScrollControls() {
+                const scrollPosition = window.pageYOffset;
+                btn.classList.toggle('active', scrollPosition > 300);
+                currentStockButton.classList.toggle('is-floating-icon', scrollPosition > 80);
+            }
+            window.addEventListener('scroll', updateScrollControls, { passive: true });
+            updateScrollControls();
             btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
             // ── Search ──
