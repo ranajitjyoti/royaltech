@@ -1713,7 +1713,7 @@
                     const timeout = window.setTimeout(() => {
                         reject(new Error('Stock service did not respond. Refresh the page and try again.'));
                     }, 15000);
-                    window.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
+                    document.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
                         detail: {
                             ...detail,
                             resolve(value) {
