@@ -1533,6 +1533,17 @@ async function startAdmin() {
     }
 }
 
+function toStockError(error, fallback) {
+    if (error instanceof Error) return error;
+    if (error && typeof error === 'object') {
+        const parts = ['message', 'details', 'hint', 'code']
+            .map(key => error[key])
+            .filter(value => typeof value === 'string' && value.trim());
+        return new Error(parts.length ? parts.join(' — ') : fallback);
+    }
+    return new Error(typeof error === 'string' && error ? error : fallback);
+}
+
 if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
     document.addEventListener('cakes-stock:load', async event => {
         const { resolve, reject } = event.detail ?? {};
@@ -1545,7 +1556,7 @@ if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
             if (error) throw error;
             resolve(data ?? []);
         } catch (error) {
-            reject(error instanceof Error ? error : new Error('Could not load current stock.'));
+            reject(toStockError(error, 'Could not load current stock.'));
         }
     });
 
@@ -1581,7 +1592,7 @@ if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
             if (error) throw error;
             resolve();
         } catch (error) {
-            reject(error instanceof Error ? error : new Error('Could not update current stock.'));
+            reject(toStockError(error, 'Could not update current stock.'));
         }
     });
 }
