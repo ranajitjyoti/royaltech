@@ -10,6 +10,15 @@ create table if not exists public.cakes_current_stock (
 alter table public.cakes_current_stock
     add column if not exists image_url text not null default '';
 
+alter table public.cakes_current_stock
+    drop constraint if exists cakes_current_stock_quantity_check;
+
+alter table public.cakes_current_stock
+    drop constraint if exists cakes_current_stock_quantity_nonnegative;
+
+alter table public.cakes_current_stock
+    add constraint cakes_current_stock_quantity_nonnegative check (quantity >= 0);
+
 alter table public.cakes_current_stock enable row level security;
 
 revoke insert, update, delete on public.cakes_current_stock from anon, authenticated;
@@ -47,6 +56,58 @@ create policy "Admins can clear current cakes stock"
     to authenticated
     using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
 
+create table if not exists public.cakes_current_stock_lots (
+    lot_id uuid primary key default gen_random_uuid(),
+    product_key text not null references public.cakes_current_stock(product_key) on delete cascade,
+    quantity numeric(12, 3) not null check (quantity > 0),
+    received_at timestamptz not null default now()
+);
+
+alter table public.cakes_current_stock_lots enable row level security;
+
+revoke insert, update, delete on public.cakes_current_stock_lots from anon, authenticated;
+grant select on public.cakes_current_stock_lots to anon, authenticated;
+grant insert, update, delete on public.cakes_current_stock_lots to authenticated;
+
+drop policy if exists "Current cakes stock lots are public to read" on public.cakes_current_stock_lots;
+create policy "Current cakes stock lots are public to read"
+    on public.cakes_current_stock_lots
+    for select
+    to anon, authenticated
+    using (true);
+
+drop policy if exists "Admins can add current cakes stock lots" on public.cakes_current_stock_lots;
+create policy "Admins can add current cakes stock lots"
+    on public.cakes_current_stock_lots
+    for insert
+    to authenticated
+    with check (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
+
+drop policy if exists "Admins can update current cakes stock lots" on public.cakes_current_stock_lots;
+create policy "Admins can update current cakes stock lots"
+    on public.cakes_current_stock_lots
+    for update
+    to authenticated
+    using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'))
+    with check (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
+
+drop policy if exists "Admins can remove current cakes stock lots" on public.cakes_current_stock_lots;
+create policy "Admins can remove current cakes stock lots"
+    on public.cakes_current_stock_lots
+    for delete
+    to authenticated
+    using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
+
+insert into public.cakes_current_stock_lots (product_key, quantity, received_at)
+select stock.product_key, stock.quantity, now()
+from public.cakes_current_stock as stock
+where stock.quantity > 0
+  and not exists (
+      select 1
+      from public.cakes_current_stock_lots as lot
+      where lot.product_key = stock.product_key
+  );
+
 create or replace function public.add_cakes_current_stock(p_items jsonb)
 returns void
 language plpgsql
@@ -56,6 +117,8 @@ as $$
 declare
     stock_item jsonb;
     item_quantity numeric;
+    current_quantity numeric;
+    lot_quantity numeric;
 begin
     if p_items is null or jsonb_typeof(p_items) <> 'array' then
         raise exception 'Stock items must be provided as an array.';
@@ -102,12 +165,144 @@ begin
             image_url = excluded.image_url,
             quantity = public.cakes_current_stock.quantity + excluded.quantity,
             updated_at = now();
+
+        select quantity
+        into current_quantity
+        from public.cakes_current_stock
+        where product_key = stock_item ->> 'productKey';
+
+        select coalesce(sum(quantity), 0)
+        into lot_quantity
+        from public.cakes_current_stock_lots
+        where product_key = stock_item ->> 'productKey';
+
+        if current_quantity - item_quantity <> lot_quantity then
+            raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
+        end if;
+
+        insert into public.cakes_current_stock_lots (product_key, quantity)
+        values (stock_item ->> 'productKey', item_quantity);
     end loop;
 end;
 $$;
 
 revoke all on function public.add_cakes_current_stock(jsonb) from public, anon;
 grant execute on function public.add_cakes_current_stock(jsonb) to authenticated;
+
+create or replace function public.set_cakes_current_stock(p_items jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    stock_item jsonb;
+    stock_key text;
+    stock_name text;
+    stock_price numeric;
+    stock_image text;
+    target_quantity numeric;
+    current_quantity numeric;
+    lot_quantity numeric;
+    quantity_to_remove numeric;
+    lot record;
+begin
+    if p_items is null or jsonb_typeof(p_items) <> 'array' then
+        raise exception 'Stock items must be provided as an array.';
+    end if;
+
+    if jsonb_array_length(p_items) = 0 then
+        raise exception 'Provide at least one stock item.';
+    end if;
+
+    for stock_item in
+        select value from jsonb_array_elements(p_items) as input_items(value)
+    loop
+        if jsonb_typeof(stock_item) <> 'object'
+            or jsonb_typeof(stock_item -> 'productKey') <> 'string'
+            or nullif(trim(stock_item ->> 'productKey'), '') is null
+            or jsonb_typeof(stock_item -> 'name') <> 'string'
+            or char_length(trim(stock_item ->> 'name')) not between 1 and 120
+            or jsonb_typeof(stock_item -> 'quantity') <> 'number'
+            or (stock_item -> 'price' is not null and jsonb_typeof(stock_item -> 'price') not in ('number', 'null'))
+            or (stock_item -> 'imageUrl' is not null and jsonb_typeof(stock_item -> 'imageUrl') not in ('string', 'null'))
+        then
+            raise exception 'A stock item has invalid name, price, image, or quantity.';
+        end if;
+
+        stock_key := stock_item ->> 'productKey';
+        stock_name := trim(stock_item ->> 'name');
+        stock_price := case
+            when jsonb_typeof(stock_item -> 'price') = 'null' then null
+            else (stock_item ->> 'price')::numeric
+        end;
+        stock_image := coalesce(stock_item ->> 'imageUrl', '');
+        target_quantity := (stock_item ->> 'quantity')::numeric;
+        if target_quantity < 0 then
+            raise exception 'Stock quantities cannot be negative.';
+        end if;
+
+        insert into public.cakes_current_stock (product_key, name, price, image_url, quantity)
+        values (stock_key, stock_name, stock_price, stock_image, 0)
+        on conflict (product_key) do nothing;
+
+        select quantity
+        into current_quantity
+        from public.cakes_current_stock
+        where product_key = stock_key
+        for update;
+
+        select coalesce(sum(quantity), 0)
+        into lot_quantity
+        from public.cakes_current_stock_lots
+        where product_key = stock_key;
+
+        if lot_quantity <> current_quantity then
+            raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
+        end if;
+
+        if target_quantity > current_quantity then
+            insert into public.cakes_current_stock_lots (product_key, quantity)
+            values (stock_key, target_quantity - current_quantity);
+        elsif target_quantity < current_quantity then
+            quantity_to_remove := current_quantity - target_quantity;
+            for lot in
+                select lot_id, quantity
+                from public.cakes_current_stock_lots
+                where product_key = stock_key
+                order by received_at, lot_id
+                for update
+            loop
+                if lot.quantity <= quantity_to_remove then
+                    delete from public.cakes_current_stock_lots
+                    where lot_id = lot.lot_id;
+                    quantity_to_remove := quantity_to_remove - lot.quantity;
+                else
+                    update public.cakes_current_stock_lots
+                    set quantity = quantity - quantity_to_remove
+                    where lot_id = lot.lot_id;
+                    quantity_to_remove := 0;
+                    exit;
+                end if;
+            end loop;
+
+            if quantity_to_remove > 0 then
+                raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
+            end if;
+        end if;
+
+        update public.cakes_current_stock
+        set name = stock_name,
+            price = stock_price,
+            image_url = stock_image,
+            quantity = target_quantity
+        where product_key = stock_key;
+    end loop;
+end;
+$$;
+
+revoke all on function public.set_cakes_current_stock(jsonb) from public, anon;
+grant execute on function public.set_cakes_current_stock(jsonb) to authenticated;
 
 create or replace function public.touch_cakes_current_stock_updated_at()
 returns trigger

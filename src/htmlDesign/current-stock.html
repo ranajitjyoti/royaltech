@@ -167,6 +167,107 @@
             color: #668271;
             font-size: 0.72rem;
         }
+        .stock-age-overview {
+            margin: 0 0 22px;
+            padding: 18px;
+            border: 1px solid #d5e7db;
+            border-radius: 14px;
+            background: #fff;
+        }
+        .stock-age-overview h2 {
+            margin: 0;
+            font-size: 1rem;
+        }
+        .stock-age-note {
+            margin: 4px 0 14px;
+            color: #668271;
+            font-size: 0.76rem;
+        }
+        .stock-age-summary {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .stock-age-stat {
+            padding: 10px;
+            border-radius: 10px;
+            background: #f0f7f3;
+            text-align: center;
+        }
+        .stock-age-stat strong {
+            display: block;
+            font-size: 1.15rem;
+        }
+        .stock-age-stat span { color: #668271; font-size: 0.7rem; }
+        .stock-age-stat.expired strong { color: #b42318; }
+        .stock-lots {
+            display: grid;
+            gap: 7px;
+            margin-top: 12px;
+        }
+        .stock-lot {
+            padding: 8px 10px;
+            border-left: 4px solid #2e8b57;
+            border-radius: 6px;
+            background: #f0f7f3;
+            font-size: 0.72rem;
+        }
+        .stock-lot.age1 { border-left-color: #9aab25; }
+        .stock-lot.age2 { border-left-color: #d78a12; }
+        .stock-lot.expired {
+            border-left-color: #7f1d1d;
+            background: #b42318;
+            color: #fff;
+        }
+        .stock-lot-line {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 4px 12px;
+        }
+        .stock-lot-state { margin-top: 3px; color: #4a7c5e; font-weight: 600; }
+        .stock-lot.expired .stock-lot-state { color: #fff; }
+        .stock-manage-form {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e5eee8;
+        }
+        .stock-manage-form label {
+            flex: 1 0 100%;
+            color: #4a7c5e;
+            font-size: 0.74rem;
+            font-weight: 600;
+        }
+        .stock-manage-form input {
+            width: 100px;
+            padding: 8px;
+            border: 1px solid #c8dacf;
+            border-radius: 7px;
+            font: inherit;
+        }
+        .stock-qty-step, .stock-save-quantity {
+            min-height: 36px;
+            padding: 6px 11px;
+            border: 0;
+            border-radius: 7px;
+            background: #e8f5ee;
+            color: #1a3d2b;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .stock-save-quantity {
+            background: #2e8b57;
+            color: #fff;
+        }
+        .stock-qty-step:disabled, .stock-save-quantity:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
         .stock-empty {
             grid-column: 1 / -1;
             padding: 48px 16px;
@@ -192,6 +293,8 @@
             .stock-grid { gap: 12px; }
             .stock-card-image { height: 150px; }
             .stock-card-info { padding: 10px 12px 14px; }
+            .stock-age-overview { padding: 12px; }
+            .stock-age-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 360px) {
             .stock-hero-inner { flex-direction: column; }
@@ -217,32 +320,43 @@
             </div>
         </div>
         <p class="stock-admin-help" id="stockAdminHelp" hidden>
-            Clearing stock requires an authorized admin sign-in.
+            Updating or clearing stock requires an authorized admin sign-in.
             <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>, then return here.
         </p>
+        <section class="stock-age-overview" aria-label="Stock age summary">
+            <h2>Stock age overview</h2>
+            <p class="stock-age-note">Demo clock: 60 seconds = 1 age day; stock is marked expired after 180 seconds. Expired stock remains in the total until manually adjusted.</p>
+            <div class="stock-age-summary" id="stockAgeSummary"></div>
+        </section>
         <input class="stock-search" id="stockSearch" type="search" placeholder="Search current stock..." aria-label="Search current stock" autocomplete="off">
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=stock-modes-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-age-monitor-20261205"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const DAY_MS = 60 * 1000;
+            const SHELF_LIFE_MS = 3 * DAY_MS;
             const status = document.getElementById('stockStatus');
             const refreshButton = document.getElementById('refreshStock');
             const clearButton = document.getElementById('clearStock');
             const adminHelp = document.getElementById('stockAdminHelp');
             const searchInput = document.getElementById('stockSearch');
             const stockGrid = document.getElementById('stockGrid');
+            const stockAgeSummary = document.getElementById('stockAgeSummary');
             let stockItems = [];
+            let stockLots = [];
+            let canManageStock = false;
             let clearClickCount = 0;
 
-            function requestStockAction(action) {
+            function requestStockAction(action, detail = {}) {
                 return new Promise((resolve, reject) => {
                     const timeout = window.setTimeout(() => {
                         reject(new Error('Stock service did not respond. Refresh the page and try again.'));
                     }, 15000);
                     document.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
                         detail: {
+                            ...detail,
                             resolve(items) {
                                 window.clearTimeout(timeout);
                                 resolve(items);
@@ -266,6 +380,149 @@
                 return `₹ ${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
             }
 
+            function formatQuantity(value) {
+                return Number(value).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+            }
+
+            function formatDuration(milliseconds) {
+                const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+                const minutes = Math.floor(totalSeconds / 60);
+                const seconds = totalSeconds % 60;
+                return minutes ? `${minutes}m ${String(seconds).padStart(2, '0')}s` : `${seconds}s`;
+            }
+
+            function updateAgeIndicators() {
+                const counts = { fresh: 0, day1: 0, day2: 0, expired: 0 };
+                const now = Date.now();
+
+                stockGrid.querySelectorAll('[data-lot-received-at]').forEach(lotElement => {
+                    const receivedAt = Date.parse(lotElement.dataset.lotReceivedAt);
+                    const quantity = Number(lotElement.dataset.lotQuantity);
+                    const statusElement = lotElement.querySelector('.stock-lot-state');
+                    if (!Number.isFinite(receivedAt) || !Number.isFinite(quantity)) {
+                        statusElement.textContent = 'Age unavailable';
+                        return;
+                    }
+                    const age = Math.max(0, now - receivedAt);
+                    const expired = age >= SHELF_LIFE_MS;
+                    const ageDay = Math.floor(age / DAY_MS);
+                    let label;
+                    let key;
+
+                    if (expired) {
+                        label = `EXPIRED ${formatDuration(age - SHELF_LIFE_MS)} ago`;
+                        key = 'expired';
+                    } else if (ageDay === 0) {
+                        label = `Fresh · ${formatDuration(SHELF_LIFE_MS - age)} until expiry`;
+                        key = 'fresh';
+                    } else if (ageDay === 1) {
+                        label = `1 age day · ${formatDuration(SHELF_LIFE_MS - age)} until expiry`;
+                        key = 'day1';
+                    } else {
+                        label = `2 age days · ${formatDuration(SHELF_LIFE_MS - age)} until expiry`;
+                        key = 'day2';
+                    }
+
+                    lotElement.classList.toggle('age1', key === 'day1');
+                    lotElement.classList.toggle('age2', key === 'day2');
+                    lotElement.classList.toggle('expired', expired);
+                    statusElement.textContent = label;
+                    counts[key] += quantity;
+                });
+
+                const summaryItems = [
+                    ['Today', counts.fresh],
+                    ['1 age day', counts.day1],
+                    ['2 age days', counts.day2],
+                    ['Expired', counts.expired]
+                ];
+                stockAgeSummary.replaceChildren();
+                summaryItems.forEach(([label, quantity]) => {
+                    const stat = document.createElement('div');
+                    stat.className = `stock-age-stat${label === 'Expired' ? ' expired' : ''}`;
+                    const value = document.createElement('strong');
+                    value.textContent = formatQuantity(quantity);
+                    const caption = document.createElement('span');
+                    caption.textContent = label;
+                    stat.append(value, caption);
+                    stockAgeSummary.append(stat);
+                });
+            }
+
+            function createStockEditor(item) {
+                if (!canManageStock) return null;
+
+                const form = document.createElement('form');
+                form.className = 'stock-manage-form';
+                const label = document.createElement('label');
+                label.textContent = 'Current showcase count';
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = '0';
+                input.step = '0.001';
+                input.required = true;
+                input.value = Number(item.quantity).toString();
+                input.setAttribute('aria-label', `Current showcase count for ${item.name}`);
+
+                const decrease = document.createElement('button');
+                decrease.className = 'stock-qty-step';
+                decrease.type = 'button';
+                decrease.textContent = '−';
+                decrease.setAttribute('aria-label', `Decrease ${item.name} count`);
+                decrease.addEventListener('click', () => {
+                    input.value = Math.max(0, (Number(input.value) || 0) - 1).toString();
+                });
+
+                const increase = document.createElement('button');
+                increase.className = 'stock-qty-step';
+                increase.type = 'button';
+                increase.textContent = '+';
+                increase.setAttribute('aria-label', `Increase ${item.name} count`);
+                increase.addEventListener('click', () => {
+                    input.value = ((Number(input.value) || 0) + 1).toString();
+                });
+
+                const save = document.createElement('button');
+                save.className = 'stock-save-quantity';
+                save.type = 'submit';
+                save.textContent = 'Confirm count';
+
+                form.append(label, decrease, input, increase, save);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    const quantity = Number(input.value);
+                    if (!Number.isFinite(quantity) || quantity < 0) {
+                        status.classList.add('error');
+                        status.textContent = `Enter a valid non-negative count for ${item.name}.`;
+                        input.focus();
+                        return;
+                    }
+
+                    const formButtons = form.querySelectorAll('button');
+                    formButtons.forEach(button => { button.disabled = true; });
+                    status.classList.remove('error');
+                    status.textContent = `Updating ${item.name}; increases are fresh and reductions remove oldest stock first…`;
+                    try {
+                        await requestStockAction('reconcile', {
+                            item: {
+                                productKey: item.product_key,
+                                name: item.name,
+                                price: item.price === null ? null : Number(item.price),
+                                imageUrl: item.image_url ?? '',
+                                quantity
+                            }
+                        });
+                        await loadStock(`${item.name} count updated. New stock is fresh; reductions use FIFO.`);
+                    } catch (error) {
+                        status.classList.add('error');
+                        status.textContent = error instanceof Error ? error.message : `Could not update ${item.name}.`;
+                    } finally {
+                        formButtons.forEach(button => { button.disabled = false; });
+                    }
+                });
+                return form;
+            }
+
             function renderStock() {
                 const query = searchInput.value.trim().toLocaleLowerCase();
                 const visibleItems = stockItems.filter(item => item.name.toLocaleLowerCase().includes(query));
@@ -278,6 +535,7 @@
                         ? `No stock items match "${searchInput.value.trim()}".`
                         : 'No current stock has been published yet.';
                     stockGrid.append(empty);
+                    updateAgeIndicators();
                     return;
                 }
 
@@ -316,30 +574,69 @@
                     price.textContent = item.price === null ? 'Price on request' : formatPrice(item.price);
                     const quantity = document.createElement('p');
                     quantity.className = 'stock-card-quantity';
-                    quantity.textContent = `${Number(item.quantity).toLocaleString('en-IN')} available`;
+                    quantity.textContent = `${formatQuantity(item.quantity)} available`;
                     const updated = document.createElement('p');
                     updated.className = 'stock-card-updated';
                     updated.textContent = `Updated ${formatTimestamp(item.updated_at)}`;
-                    info.append(name, price, quantity, updated);
+                    info.append(name, price, quantity);
+
+                    const itemLots = stockLots.filter(lot => lot.product_key === item.product_key);
+                    const lotsContainer = document.createElement('div');
+                    lotsContainer.className = 'stock-lots';
+                    if (itemLots.length) {
+                        itemLots.forEach(lot => {
+                            const lotElement = document.createElement('div');
+                            lotElement.className = 'stock-lot';
+                            lotElement.dataset.lotReceivedAt = lot.received_at;
+                            lotElement.dataset.lotQuantity = lot.quantity;
+                            const line = document.createElement('div');
+                            line.className = 'stock-lot-line';
+                            const lotQuantity = document.createElement('strong');
+                            lotQuantity.textContent = `${formatQuantity(lot.quantity)} in this lot`;
+                            const received = document.createElement('span');
+                            received.textContent = `Added ${formatTimestamp(lot.received_at)}`;
+                            const lotState = document.createElement('div');
+                            lotState.className = 'stock-lot-state';
+                            line.append(lotQuantity, received);
+                            lotElement.append(line, lotState);
+                            lotsContainer.append(lotElement);
+                        });
+                    } else {
+                        const noLots = document.createElement('p');
+                        noLots.className = 'stock-card-updated';
+                        noLots.textContent = Number(item.quantity) > 0
+                            ? 'Age history unavailable for this stock.'
+                            : 'No available stock lots.';
+                        lotsContainer.append(noLots);
+                    }
+                    info.append(lotsContainer, updated);
+                    const editor = createStockEditor(item);
+                    if (editor) info.append(editor);
                     card.append(info);
                     stockGrid.append(card);
                 });
+                updateAgeIndicators();
             }
 
-            async function loadStock() {
+            async function loadStock(successMessage = '') {
                 refreshButton.disabled = true;
                 status.classList.remove('error');
                 status.textContent = 'Loading current stock…';
                 try {
-                    stockItems = await requestStockAction('load');
-                    status.textContent = stockItems.length
+                    const stockData = await requestStockAction('load');
+                    stockItems = stockData.items;
+                    stockLots = stockData.lots;
+                    status.textContent = successMessage || (stockItems.length
                         ? `Showing ${stockItems.length} stock item${stockItems.length === 1 ? '' : 's'}. Last updated ${formatTimestamp(stockItems[0].updated_at)}.`
-                        : 'No stock has been published yet.';
+                        : 'No stock has been published yet.');
                     renderStock();
                 } catch (error) {
+                    stockItems = [];
+                    stockLots = [];
                     status.classList.add('error');
                     status.textContent = error instanceof Error ? error.message : 'Could not load current stock.';
                     stockGrid.replaceChildren();
+                    updateAgeIndicators();
                 } finally {
                     refreshButton.disabled = false;
                 }
@@ -348,9 +645,12 @@
             async function checkAdminAccess() {
                 try {
                     const hasAccess = await requestStockAction('access');
+                    canManageStock = hasAccess;
                     clearButton.hidden = !hasAccess;
                     adminHelp.hidden = hasAccess;
+                    renderStock();
                 } catch (error) {
+                    canManageStock = false;
                     clearButton.hidden = true;
                     adminHelp.hidden = false;
                     status.classList.add('error');
@@ -391,6 +691,7 @@
             clearButton.addEventListener('click', clearStock);
             searchInput.addEventListener('input', renderStock);
             window.addEventListener('focus', checkAdminAccess);
+            window.setInterval(updateAgeIndicators, 1000);
             loadStock();
             checkAdminAccess();
         });

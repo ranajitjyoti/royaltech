@@ -22,14 +22,24 @@
             top: max(14px, env(safe-area-inset-top));
             right: max(14px, env(safe-area-inset-right));
             z-index: 1800;
-            display: inline-flex; align-items: center;
-            padding: 10px 16px; border: 0; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 16px; border: 2px solid transparent; border-radius: 999px;
             background: #fff; color: #1a3d2b;
             box-shadow: 0 3px 14px rgba(0,0,0,0.2);
             font: inherit; font-size: 0.82rem; font-weight: 700;
             text-decoration: none;
         }
         .current-stock-button:hover { background: #e8f5ee; }
+        .current-stock-button.has-expired { border-color: #b42318; }
+        .current-stock-alert {
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #b42318;
+            color: #fff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
 
         /* ── Container ── */
         .container {
@@ -843,7 +853,10 @@
 </head>
 <body>
 
-    <a class="current-stock-button" href="./current-stock.html">Current stock</a>
+    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html" aria-label="Current stock">
+        <span>Current stock</span>
+        <span class="current-stock-alert" id="expiredStockAlert" hidden></span>
+    </a>
 
     <!-- Hero -->
     <section class="hero">
@@ -1555,7 +1568,7 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <script type="module" src="./catalog-manager.js?v=stock-modes-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-age-monitor-20261205"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
@@ -1619,12 +1632,15 @@
             const customItemForm = document.getElementById('customItemForm');
             const stockUpdateStatus = document.getElementById('stockUpdateStatus');
             const stockAdminHelp = document.getElementById('stockAdminHelp');
+            const currentStockButton = document.getElementById('currentStockButton');
+            const expiredStockAlert = document.getElementById('expiredStockAlert');
 
             // cartData: key = cake name, value = { qty, price, imgSrc }
             const cartData = {};
             let isAddingMoreItems = false;
             let customItemSequence = 0;
             let isPublishingStock = false;
+            let currentStockLots = [];
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
@@ -1662,6 +1678,40 @@
                         }
                     }));
                 });
+            }
+
+            function updateExpiredStockNotice() {
+                const now = Date.now();
+                const expiredProducts = new Set(currentStockLots
+                    .filter(lot => Number.isFinite(Date.parse(lot.received_at))
+                        && now - Date.parse(lot.received_at) >= 180000
+                        && Number(lot.quantity) > 0)
+                    .map(lot => lot.product_key));
+                const expiredCount = expiredProducts.size;
+
+                expiredStockAlert.hidden = expiredCount === 0;
+                expiredStockAlert.textContent = expiredCount ? `${expiredCount} expired` : '';
+                currentStockButton.classList.toggle('has-expired', expiredCount > 0);
+                currentStockButton.setAttribute(
+                    'aria-label',
+                    expiredCount
+                        ? `Current stock — ${expiredCount} product${expiredCount === 1 ? '' : 's'} have expired stock`
+                        : 'Current stock'
+                );
+                currentStockButton.title = expiredCount
+                    ? `${expiredCount} product${expiredCount === 1 ? ' has' : 's have'} expired stock.`
+                    : 'View current stock.';
+            }
+
+            async function refreshExpiredStockNotice() {
+                try {
+                    const stockData = await requestStockAction('load');
+                    currentStockLots = stockData.lots ?? [];
+                    updateExpiredStockNotice();
+                } catch (error) {
+                    console.error('Could not check for expired current stock:', error);
+                    currentStockButton.title = 'Could not check for expired stock. Open Current Stock to review it.';
+                }
             }
 
             function refreshStockAdminHelp() {
@@ -1935,6 +1985,7 @@
                 syncDrawer();
                 try {
                     await requestStockAction(action === 'add' ? 'add' : 'publish', { items });
+                    refreshExpiredStockNotice();
                     stockUpdateStatus.textContent = action === 'add'
                         ? 'New stock added to the existing quantities.'
                         : 'Current stock quantities updated.';
@@ -1953,6 +2004,13 @@
 
             updateStockButton.addEventListener('click', () => runStockAction('replace'));
             addStockButton.addEventListener('click', () => runStockAction('add'));
+            window.setInterval(updateExpiredStockNotice, 1000);
+            window.setInterval(refreshExpiredStockNotice, 30000);
+            window.addEventListener('focus', refreshExpiredStockNotice);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') refreshExpiredStockNotice();
+            });
+            refreshExpiredStockNotice();
 
             addMoreItemsButton.addEventListener('click', () => {
                 isAddingMoreItems = true;
