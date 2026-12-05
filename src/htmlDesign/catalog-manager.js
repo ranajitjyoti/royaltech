@@ -519,6 +519,7 @@ async function applyCustomerCatalog() {
         const override = catalog[record.key];
         const card = cards[i];
         if (!card) return;
+        if (pageId === 'order-cakes') card.dataset.stockProductKey = record.key;
         if (override) {
             card.querySelector('h3').textContent = override.name;
             if (record.priceOnRequest && override.price === 0) {
@@ -1530,6 +1531,59 @@ async function startAdmin() {
     } catch (err) {
         setStatus(err instanceof Error ? err.message : 'Could not connect to Supabase.', true);
     }
+}
+
+if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
+    document.addEventListener('cakes-stock:load', async event => {
+        const { resolve, reject } = event.detail ?? {};
+        if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+        try {
+            const { data, error } = await supabase
+                .from('cakes_current_stock')
+                .select('product_key, name, price, quantity, image_url, updated_at')
+                .order('updated_at', { ascending: false });
+            if (error) throw error;
+            resolve(data ?? []);
+        } catch (error) {
+            reject(error instanceof Error ? error : new Error('Could not load current stock.'));
+        }
+    });
+
+    document.addEventListener('cakes-stock:publish', async event => {
+        const { items, resolve, reject } = event.detail ?? {};
+        if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+        if (!Array.isArray(items) || !items.length || items.some(item =>
+            !item
+            || typeof item.productKey !== 'string'
+            || !item.productKey
+            || typeof item.name !== 'string'
+            || !item.name.trim()
+            || item.name.trim().length > 120
+            || !(item.price === null || (Number.isFinite(item.price) && item.price >= 0))
+            || !Number.isFinite(item.quantity)
+            || item.quantity <= 0
+            || typeof item.imageUrl !== 'string'
+        )) {
+            reject(new Error('Select valid products and quantities before updating stock.'));
+            return;
+        }
+        try {
+            const { error } = await supabase.from('cakes_current_stock').upsert(
+                items.map(item => ({
+                    product_key: item.productKey,
+                    name: item.name.trim(),
+                    price: item.price,
+                    image_url: item.imageUrl,
+                    quantity: item.quantity
+                })),
+                { onConflict: 'product_key' }
+            );
+            if (error) throw error;
+            resolve();
+        } catch (error) {
+            reject(error instanceof Error ? error : new Error('Could not update current stock.'));
+        }
+    });
 }
 
 if (document.getElementById('catalog-manager')) {

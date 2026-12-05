@@ -17,6 +17,87 @@
             overflow-x: hidden;
             -webkit-text-size-adjust: 100%;
         }
+        .current-stock-button {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            right: max(14px, env(safe-area-inset-right));
+            z-index: 1800;
+            padding: 10px 16px; border: 0; border-radius: 999px;
+            background: #fff; color: #1a3d2b;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.2);
+            font: inherit; font-size: 0.82rem; font-weight: 700;
+            cursor: pointer;
+        }
+        .current-stock-button:hover { background: #e8f5ee; }
+        .stock-overlay {
+            display: none; position: fixed; inset: 0; z-index: 3600;
+            align-items: center; justify-content: center;
+            padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+                max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+            background: rgba(0,0,0,0.55);
+        }
+        .stock-overlay.open { display: flex; }
+        .stock-modal {
+            display: flex; flex-direction: column;
+            width: min(1200px, 100%); max-height: min(90vh, 900px);
+            max-height: min(90dvh, 900px); min-height: 0;
+            padding: 20px; border-radius: 16px; background: #fff;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.22);
+        }
+        .stock-modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; margin-bottom: 12px; flex-shrink: 0;
+        }
+        .stock-modal-header h2 { font-size: 1.1rem; }
+        .stock-close {
+            width: 34px; height: 34px; border: 0; border-radius: 50%;
+            background: #f0f7f3; color: #1a3d2b; font-size: 1.25rem; cursor: pointer;
+        }
+        .stock-status { margin-bottom: 10px; color: #4a7c5e; font-size: 0.82rem; flex-shrink: 0; }
+        .stock-status.error { color: #b42318; }
+        .stock-list {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+            align-content: start; gap: 22px; overflow-y: auto;
+            min-height: 0; padding: 4px; list-style: none;
+        }
+        .stock-row {
+            display: flex; flex-direction: column; overflow: hidden;
+            min-width: 0;
+            border-radius: 14px; background: #fff;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .stock-row-image {
+            width: 100%; height: clamp(120px, 18vw, 200px); display: block; object-fit: cover;
+            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
+        }
+        .stock-row-placeholder {
+            display: grid; place-items: center; font-size: 2.5rem;
+        }
+        .stock-row-info { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px 14px; }
+        .stock-row-name { color: #2e8b57; font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
+        .stock-row-price { color: #1a3d2b; font-size: 0.85rem; font-weight: 700; }
+        .stock-row-quantity { color: #4a7c5e; font-size: 0.82rem; font-weight: 600; }
+        .stock-row-time { color: #668271; font-size: 0.7rem; }
+        .stock-empty { grid-column: 1 / -1; padding: 24px 0; color: #668271; text-align: center; }
+        @media (max-width: 1024px) {
+            .stock-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+        }
+        @media (max-width: 768px) {
+            .stock-modal { padding: 16px; }
+            .stock-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+            .stock-row-image { height: clamp(120px, 26vw, 180px); }
+        }
+        @media (max-width: 480px) {
+            .stock-overlay { padding: 8px; }
+            .stock-modal { width: 100%; max-height: 94vh; max-height: 94dvh; padding: 12px; border-radius: 12px; }
+            .stock-list { gap: 10px; padding: 2px; }
+            .stock-row-image { height: clamp(110px, 34vw, 150px); }
+            .stock-row-info { padding: 10px; }
+        }
+        @media (max-width: 360px) {
+            .stock-list { grid-template-columns: 1fr; }
+            .stock-row-image { height: 180px; }
+        }
 
         /* ── Container ── */
         .container {
@@ -452,6 +533,16 @@
         }
         .btn-add-more:hover:not(:disabled) { background: #d4edda; }
         .btn-checkout:disabled, .btn-add-more:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-update-stock {
+            width: 100%; padding: 10px; margin-top: 8px;
+            background: #fff; color: #1a3d2b;
+            border: 1px solid #2e8b57; border-radius: 10px;
+            font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        }
+        .btn-update-stock:hover:not(:disabled) { background: #e8f5ee; }
+        .btn-update-stock:disabled { opacity: 0.55; cursor: not-allowed; }
+        .stock-update-status { margin-top: 6px; color: #4a7c5e; font-size: 0.75rem; }
+        .stock-update-status.error { color: #b42318; }
         .drawer-total {
             display: flex; justify-content: space-between; align-items: center;
             margin-bottom: 14px;
@@ -808,6 +899,8 @@
     </style>
 </head>
 <body>
+
+    <button class="current-stock-button" id="currentStockButton" type="button">Current stock</button>
 
     <!-- Hero -->
     <section class="hero">
@@ -1459,6 +1552,17 @@
         </div>
     </div>
 
+    <div class="stock-overlay" id="currentStockOverlay" role="dialog" aria-modal="true" aria-labelledby="currentStockTitle">
+        <section class="stock-modal">
+            <div class="stock-modal-header">
+                <h2 id="currentStockTitle">Current shop stock</h2>
+                <button class="stock-close" id="currentStockClose" type="button" aria-label="Close current stock">&times;</button>
+            </div>
+            <p class="stock-status" id="currentStockStatus" role="status" aria-live="polite"></p>
+            <ul class="stock-list" id="currentStockList"></ul>
+        </section>
+    </div>
+
     <!-- Cart Drawer -->
     <div class="drawer-overlay" id="drawerOverlay"></div>
     <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-label="Your cart">
@@ -1494,6 +1598,8 @@
             </details>
             <button class="btn-add-more" id="addMoreItems" type="button" disabled>Add More Items</button>
             <button class="btn-checkout" type="button" disabled>Proceed to Checkout</button>
+            <button class="btn-update-stock" id="updateStockButton" type="button" disabled>Update stock</button>
+            <p class="stock-update-status" id="stockUpdateStatus" role="status" aria-live="polite"></p>
         </div>
     </div>
 
@@ -1569,13 +1675,21 @@
             const drawerTotal = document.getElementById('drawerTotal');
             const checkoutButton = document.querySelector('.btn-checkout');
             const addMoreItemsButton = document.getElementById('addMoreItems');
+            const updateStockButton = document.getElementById('updateStockButton');
             const customItemDetails = document.getElementById('customItemDetails');
             const customItemForm = document.getElementById('customItemForm');
+            const currentStockButton = document.getElementById('currentStockButton');
+            const currentStockOverlay = document.getElementById('currentStockOverlay');
+            const currentStockClose = document.getElementById('currentStockClose');
+            const currentStockStatus = document.getElementById('currentStockStatus');
+            const currentStockList = document.getElementById('currentStockList');
+            const stockUpdateStatus = document.getElementById('stockUpdateStatus');
 
             // cartData: key = cake name, value = { qty, price, imgSrc }
             const cartData = {};
             let isAddingMoreItems = false;
             let customItemSequence = 0;
+            let isPublishingStock = false;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
@@ -1593,6 +1707,121 @@
             function getItemName(key, item) {
                 return item.name || key;
             }
+
+            function requestStockAction(action, detail = {}) {
+                return new Promise((resolve, reject) => {
+                    const timeout = window.setTimeout(() => {
+                        reject(new Error('Stock service did not respond. Refresh the page and try again.'));
+                    }, 15000);
+                    window.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
+                        detail: {
+                            ...detail,
+                            resolve(value) {
+                                window.clearTimeout(timeout);
+                                resolve(value);
+                            },
+                            reject(error) {
+                                window.clearTimeout(timeout);
+                                reject(error);
+                            }
+                        }
+                    }));
+                });
+            }
+
+            function formatStockTimestamp(value) {
+                const date = new Date(value);
+                if (Number.isNaN(date.getTime())) return 'Time unavailable';
+                return date.toLocaleString('en-IN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short'
+                });
+            }
+
+            function renderCurrentStock(items) {
+                currentStockList.replaceChildren();
+                if (!items.length) {
+                    currentStockStatus.textContent = 'No stock has been published yet.';
+                    const empty = document.createElement('li');
+                    empty.className = 'stock-empty';
+                    empty.textContent = 'Published stock will appear here.';
+                    currentStockList.append(empty);
+                    return;
+                }
+
+                currentStockStatus.textContent = `Latest update: ${formatStockTimestamp(items[0].updated_at)}`;
+                items.forEach(item => {
+                    const row = document.createElement('li');
+                    row.className = 'stock-row';
+                    const catalogCard = [...document.querySelectorAll('.cake-card')].find(card =>
+                        card.dataset.stockProductKey === item.product_key
+                        || card.querySelector('h3')?.textContent.trim() === item.name
+                    );
+                    const imageUrl = item.image_url || catalogCard?.querySelector('img')?.src;
+                    if (imageUrl) {
+                        const image = document.createElement('img');
+                        image.className = 'stock-row-image';
+                        image.src = imageUrl;
+                        image.alt = item.name;
+                        image.loading = 'lazy';
+                        row.append(image);
+                    } else {
+                        const placeholder = document.createElement('div');
+                        placeholder.className = 'stock-row-image stock-row-placeholder';
+                        placeholder.setAttribute('aria-hidden', 'true');
+                        placeholder.textContent = '🎂';
+                        row.append(placeholder);
+                    }
+                    const info = document.createElement('div');
+                    info.className = 'stock-row-info';
+                    const name = document.createElement('div');
+                    name.className = 'stock-row-name';
+                    name.textContent = item.name;
+                    const price = document.createElement('div');
+                    price.className = 'stock-row-price';
+                    price.textContent = item.price === null
+                        ? 'Price on request'
+                        : formatRupees(Number(item.price));
+                    const quantity = document.createElement('div');
+                    quantity.className = 'stock-row-quantity';
+                    quantity.textContent = `${Number(item.quantity).toLocaleString('en-IN')} available`;
+                    const updated = document.createElement('div');
+                    updated.className = 'stock-row-time';
+                    updated.textContent = `Updated ${formatStockTimestamp(item.updated_at)}`;
+                    info.append(name, price, quantity, updated);
+                    row.append(info);
+                    currentStockList.append(row);
+                });
+            }
+
+            async function openCurrentStock() {
+                currentStockOverlay.classList.add('open');
+                currentStockStatus.classList.remove('error');
+                currentStockStatus.textContent = 'Loading current stock…';
+                currentStockList.replaceChildren();
+                try {
+                    const items = await requestStockAction('load');
+                    renderCurrentStock(items);
+                } catch (error) {
+                    currentStockStatus.classList.add('error');
+                    currentStockStatus.textContent = error instanceof Error
+                        ? error.message
+                        : 'Could not load current stock.';
+                }
+            }
+
+            function closeCurrentStock() {
+                currentStockOverlay.classList.remove('open');
+            }
+
+            currentStockButton.addEventListener('click', openCurrentStock);
+            currentStockClose.addEventListener('click', closeCurrentStock);
+            currentStockOverlay.addEventListener('click', event => {
+                if (event.target === currentStockOverlay) closeCurrentStock();
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape') closeCurrentStock();
+            });
 
             function parsePrice(value) {
                 const cleaned = String(value ?? '').replace(/[^\d.]/g, '');
@@ -1627,6 +1856,7 @@
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
                 checkoutButton.disabled = !entries.length || isAddingMoreItems;
                 addMoreItemsButton.disabled = !entries.length;
+                updateStockButton.disabled = !entries.length || isPublishingStock;
                 customItemDetails.hidden = !entries.length;
                 if (!entries.length) {
                     drawerItems.innerHTML = '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
@@ -1765,7 +1995,11 @@
                     if (count > getCount()) isAddingMoreItems = false;
                     setCount(count);
                     setDisplayCount(count);
-                    cartData[name] = { name, qty: count, price, imgSrc, unit };
+                    cartData[name] = {
+                        name, qty: count, price, imgSrc, unit,
+                        productKey: card.dataset.stockProductKey
+                            || `order-cakes:${encodeURIComponent(name.trim().replace(/\s+/g, ' ').toLocaleLowerCase())}`
+                    };
                     syncDrawer();
                 }
 
@@ -1775,7 +2009,11 @@
                     setDisplayCount(qtyStep);
                     addBtn.style.display = 'none';
                     qty.classList.add('show');
-                    cartData[name] = { name, qty: qtyStep, price, imgSrc, unit };
+                    cartData[name] = {
+                        name, qty: qtyStep, price, imgSrc, unit,
+                        productKey: card.dataset.stockProductKey
+                            || `order-cakes:${encodeURIComponent(name.trim().replace(/\s+/g, ' ').toLocaleLowerCase())}`
+                    };
                     syncDrawer();
                 });
 
@@ -1821,6 +2059,38 @@
             }
             initializeCartCards();
             document.addEventListener('catalog:products-updated', initializeCartCards);
+
+            updateStockButton.addEventListener('click', async () => {
+                const items = Object.entries(cartData)
+                    .filter(([, item]) => item.qty > 0)
+                    .map(([key, item]) => ({
+                        productKey: item.productKey || `order-cakes:${encodeURIComponent(getItemName(key, item).trim().replace(/\s+/g, ' ').toLocaleLowerCase())}`,
+                        name: getItemName(key, item),
+                        price: item.price,
+                        imageUrl: item.imgSrc || '',
+                        quantity: item.qty
+                    }));
+                if (!items.length || isPublishingStock) return;
+
+                isPublishingStock = true;
+                stockUpdateStatus.classList.remove('error');
+                stockUpdateStatus.textContent = 'Updating current stock…';
+                updateStockButton.textContent = 'Updating…';
+                syncDrawer();
+                try {
+                    await requestStockAction('publish', { items });
+                    stockUpdateStatus.textContent = 'Current stock updated successfully.';
+                } catch (error) {
+                    stockUpdateStatus.classList.add('error');
+                    stockUpdateStatus.textContent = error instanceof Error
+                        ? `Could not update stock: ${error.message}`
+                        : 'Could not update stock.';
+                } finally {
+                    isPublishingStock = false;
+                    updateStockButton.textContent = 'Update stock';
+                    syncDrawer();
+                }
+            });
 
             addMoreItemsButton.addEventListener('click', () => {
                 isAddingMoreItems = true;
