@@ -330,7 +330,7 @@
                 status.classList.remove('error');
                 status.textContent = 'Loading current stock…';
                 try {
-                    stockItems = await requestCurrentStock();
+                    stockItems = await requestStockAction('load');
                     status.textContent = stockItems.length
                         ? `Showing ${stockItems.length} stock item${stockItems.length === 1 ? '' : 's'}. Last updated ${formatTimestamp(stockItems[0].updated_at)}.`
                         : 'No stock has been published yet.';
