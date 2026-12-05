@@ -1544,7 +1544,27 @@ function toStockError(error, fallback) {
     return new Error(typeof error === 'string' && error ? error : fallback);
 }
 
-if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
+const isOrderCakesPage = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html');
+const isCurrentStockPage = location.pathname.toLocaleLowerCase().endsWith('/current-stock.html');
+
+if (isOrderCakesPage || isCurrentStockPage) {
+    async function hasStockAdminAccess() {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        const email = data.session?.user?.email?.toLocaleLowerCase();
+        return Boolean(email && ADMIN_EMAILS.has(email));
+    }
+
+    document.addEventListener('cakes-stock:access', async event => {
+        const { resolve, reject } = event.detail ?? {};
+        if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+        try {
+            resolve(await hasStockAdminAccess());
+        } catch (error) {
+            reject(toStockError(error, 'Could not verify stock-management access.'));
+        }
+    });
+
     document.addEventListener('cakes-stock:load', async event => {
         const { resolve, reject } = event.detail ?? {};
         if (typeof resolve !== 'function' || typeof reject !== 'function') return;
@@ -1560,46 +1580,88 @@ if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
         }
     });
 
-    document.addEventListener('cakes-stock:publish', async event => {
-        const { items, resolve, reject } = event.detail ?? {};
-        if (typeof resolve !== 'function' || typeof reject !== 'function') return;
-        if (!Array.isArray(items) || !items.length || items.some(item =>
-            !item
-            || typeof item.productKey !== 'string'
-            || !item.productKey
-            || typeof item.name !== 'string'
-            || !item.name.trim()
-            || item.name.trim().length > 120
-            || !(item.price === null || (Number.isFinite(item.price) && item.price >= 0))
-            || !Number.isFinite(item.quantity)
-            || item.quantity <= 0
-            || typeof item.imageUrl !== 'string'
-        )) {
-            reject(new Error('Select valid products and quantities before updating stock.'));
-            return;
+    if (isOrderCakesPage) {
+        async function saveStockItems(items, operation) {
+            if (!Array.isArray(items) || !items.length || items.some(item =>
+                !item
+                || typeof item.productKey !== 'string'
+                || !item.productKey
+                || typeof item.name !== 'string'
+                || !item.name.trim()
+                || item.name.trim().length > 120
+                || !(item.price === null || (Number.isFinite(item.price) && item.price >= 0))
+                || !Number.isFinite(item.quantity)
+                || item.quantity <= 0
+                || typeof item.imageUrl !== 'string'
+            )) {
+                throw new Error('Select valid products and quantities before updating stock.');
+            }
+
+            if (!await hasStockAdminAccess()) {
+                throw new Error('Sign in with an authorized admin account in Cakes Management before updating stock.');
+            }
+
+            const rows = items.map(item => ({
+                product_key: item.productKey,
+                name: item.name.trim(),
+                price: item.price,
+                image_url: item.imageUrl,
+                quantity: item.quantity
+            }));
+
+            if (operation === 'add') {
+                const { error } = await supabase.rpc('add_cakes_current_stock', { p_items: items });
+                if (error) throw error;
+            } else {
+                const { error } = await supabase.from('cakes_current_stock').upsert(
+                    rows,
+                    { onConflict: 'product_key' }
+                );
+                if (error) throw error;
+            }
         }
-        try {
-            const { error } = await supabase.from('cakes_current_stock').upsert(
-                items.map(item => ({
-                    product_key: item.productKey,
-                    name: item.name.trim(),
-                    price: item.price,
-                    image_url: item.imageUrl,
-                    quantity: item.quantity
-                })),
-                { onConflict: 'product_key' }
-            );
-            if (error) throw error;
-            resolve();
-        } catch (error) {
-            console.error('Could not update current stock:', error);
-            reject(toStockError(error, 'Could not update current stock.'));
+
+        function handleStockMutation(operation) {
+            return async event => {
+                const { items, resolve, reject } = event.detail ?? {};
+                if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+                try {
+                    await saveStockItems(items, operation);
+                    resolve();
+                } catch (error) {
+                    console.error(`Could not ${operation === 'add' ? 'add to' : 'update'} current stock:`, error);
+                    reject(toStockError(error, `Could not ${operation === 'add' ? 'add to' : 'update'} current stock.`));
+                }
+            };
         }
-    });
+
+        document.addEventListener('cakes-stock:publish', handleStockMutation('replace'));
+        document.addEventListener('cakes-stock:add', handleStockMutation('add'));
+    }
+
+    if (isCurrentStockPage) {
+        document.addEventListener('cakes-stock:clear', async event => {
+            const { resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can clear current stock.');
+                }
+                const { error } = await supabase
+                    .from('cakes_current_stock')
+                    .delete()
+                    .not('product_key', 'is', null);
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not clear current stock.'));
+            }
+        });
+    }
 }
 
 if (document.getElementById('catalog-manager')) {
     startAdmin();
-} else {
+} else if (!isCurrentStockPage) {
     applyCustomerCatalog().catch(err => console.error('Catalog error:', err));
 }

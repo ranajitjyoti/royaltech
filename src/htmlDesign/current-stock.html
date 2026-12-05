@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Current Shop Stock | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            font-family: 'Poppins', sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        .stock-hero {
+            padding: 28px 4%;
+            background: linear-gradient(135deg, #144628, #2e8b57);
+            color: #fff;
+        }
+        .stock-hero-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .stock-hero h1 {
+            margin: 0;
+            font-size: clamp(1.45rem, 4vw, 2.4rem);
+            line-height: 1.2;
+        }
+        .back-link {
+            flex-shrink: 0;
+            padding: 10px 16px;
+            border: 1px solid rgba(255,255,255,0.65);
+            border-radius: 999px;
+            color: #fff;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .back-link:hover { background: rgba(255,255,255,0.14); }
+        .stock-main {
+            width: 92%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px 0 56px;
+        }
+        .stock-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .stock-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .stock-status {
+            margin: 0;
+            color: #4a7c5e;
+            font-size: 0.86rem;
+        }
+        .stock-status.error { color: #b42318; }
+        .refresh-button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .refresh-button:hover { background: #1e6b40; }
+        .refresh-button:disabled { opacity: 0.6; cursor: wait; }
+        .clear-button {
+            padding: 9px 16px;
+            border: 1px solid #b42318;
+            border-radius: 8px;
+            background: #fff;
+            color: #b42318;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .clear-button:hover { background: #fff1f0; }
+        .clear-button:disabled { opacity: 0.6; cursor: wait; }
+        .stock-admin-help { margin: -8px 0 18px; color: #668271; font-size: 0.78rem; }
+        .stock-admin-help a { color: #1e6b40; font-weight: 600; }
+        .stock-search {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto 24px;
+            padding: 12px 18px;
+            border: 1px solid #d5e7db;
+            border-radius: 999px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.9rem;
+            outline-color: #2e8b57;
+        }
+        .stock-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 22px;
+        }
+        .stock-card {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .stock-card-image {
+            display: block;
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
+        }
+        .stock-card-placeholder {
+            display: grid;
+            place-items: center;
+            font-size: 3rem;
+        }
+        .stock-card-info {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            gap: 6px;
+            padding: 14px 16px 18px;
+        }
+        .stock-card-name {
+            margin: 0;
+            color: #2e8b57;
+            font-size: clamp(0.85rem, 1.8vw, 1rem);
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+        .stock-card-price {
+            margin: 2px 0 0;
+            color: #1a3d2b;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+        .stock-card-quantity {
+            margin: 0;
+            color: #4a7c5e;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .stock-card-updated {
+            margin: auto 0 0;
+            padding-top: 8px;
+            color: #668271;
+            font-size: 0.72rem;
+        }
+        .stock-empty {
+            grid-column: 1 / -1;
+            padding: 48px 16px;
+            border-radius: 14px;
+            background: #fff;
+            color: #4a7c5e;
+            text-align: center;
+        }
+        [hidden] { display: none !important; }
+        @media (max-width: 1024px) {
+            .stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+        }
+        @media (max-width: 768px) {
+            .stock-main { width: 94%; }
+            .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+            .stock-card-image { height: 180px; }
+        }
+        @media (max-width: 480px) {
+            .stock-hero { padding: 22px 4%; }
+            .stock-hero-inner { align-items: flex-start; }
+            .back-link { padding: 8px 12px; font-size: 0.75rem; }
+            .stock-main { width: 95%; padding-top: 22px; }
+            .stock-grid { gap: 12px; }
+            .stock-card-image { height: 150px; }
+            .stock-card-info { padding: 10px 12px 14px; }
+        }
+        @media (max-width: 360px) {
+            .stock-hero-inner { flex-direction: column; }
+            .stock-grid { grid-template-columns: 1fr; }
+            .stock-card-image { height: 190px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Current Shop Stock</h1>
+            <a class="back-link" href="./order-cakes.html">Back to Order Cakes</a>
+        </div>
+    </header>
+
+    <main class="stock-main">
+        <div class="stock-toolbar">
+            <p class="stock-status" id="stockStatus" role="status" aria-live="polite">Loading current stock…</p>
+            <div class="stock-actions">
+                <button class="clear-button" id="clearStock" type="button" hidden>Clear current stock</button>
+                <button class="refresh-button" id="refreshStock" type="button">Refresh stock</button>
+            </div>
+        </div>
+        <p class="stock-admin-help" id="stockAdminHelp" hidden>
+            Clearing stock requires an authorized admin sign-in.
+            <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>, then return here.
+        </p>
+        <input class="stock-search" id="stockSearch" type="search" placeholder="Search current stock..." aria-label="Search current stock" autocomplete="off">
+        <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=stock-modes-20261205"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const status = document.getElementById('stockStatus');
+            const refreshButton = document.getElementById('refreshStock');
+            const clearButton = document.getElementById('clearStock');
+            const adminHelp = document.getElementById('stockAdminHelp');
+            const searchInput = document.getElementById('stockSearch');
+            const stockGrid = document.getElementById('stockGrid');
+            let stockItems = [];
+
+            function requestStockAction(action) {
+                return new Promise((resolve, reject) => {
+                    const timeout = window.setTimeout(() => {
+                        reject(new Error('Stock service did not respond. Refresh the page and try again.'));
+                    }, 15000);
+                    document.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
+                        detail: {
+                            resolve(items) {
+                                window.clearTimeout(timeout);
+                                resolve(items);
+                            },
+                            reject(error) {
+                                window.clearTimeout(timeout);
+                                reject(error);
+                            }
+                        }
+                    }));
+                });
+            }
+
+            function formatTimestamp(value) {
+                const date = new Date(value);
+                if (Number.isNaN(date.getTime())) return 'Time unavailable';
+                return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+            }
+
+            function formatPrice(value) {
+                return `₹ ${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+            }
+
+            function renderStock() {
+                const query = searchInput.value.trim().toLocaleLowerCase();
+                const visibleItems = stockItems.filter(item => item.name.toLocaleLowerCase().includes(query));
+                stockGrid.replaceChildren();
+
+                if (!visibleItems.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'stock-empty';
+                    empty.textContent = stockItems.length
+                        ? `No stock items match "${searchInput.value.trim()}".`
+                        : 'No current stock has been published yet.';
+                    stockGrid.append(empty);
+                    return;
+                }
+
+                visibleItems.forEach(item => {
+                    const card = document.createElement('article');
+                    card.className = 'stock-card';
+                    if (item.image_url) {
+                        const image = document.createElement('img');
+                        image.className = 'stock-card-image';
+                        image.src = item.image_url;
+                        image.alt = item.name;
+                        image.loading = 'lazy';
+                        image.addEventListener('error', () => {
+                            const placeholder = document.createElement('div');
+                            placeholder.className = 'stock-card-image stock-card-placeholder';
+                            placeholder.setAttribute('aria-hidden', 'true');
+                            placeholder.textContent = '🎂';
+                            image.replaceWith(placeholder);
+                        }, { once: true });
+                        card.append(image);
+                    } else {
+                        const placeholder = document.createElement('div');
+                        placeholder.className = 'stock-card-image stock-card-placeholder';
+                        placeholder.setAttribute('aria-hidden', 'true');
+                        placeholder.textContent = '🎂';
+                        card.append(placeholder);
+                    }
+
+                    const info = document.createElement('div');
+                    info.className = 'stock-card-info';
+                    const name = document.createElement('h2');
+                    name.className = 'stock-card-name';
+                    name.textContent = item.name;
+                    const price = document.createElement('p');
+                    price.className = 'stock-card-price';
+                    price.textContent = item.price === null ? 'Price on request' : formatPrice(item.price);
+                    const quantity = document.createElement('p');
+                    quantity.className = 'stock-card-quantity';
+                    quantity.textContent = `${Number(item.quantity).toLocaleString('en-IN')} available`;
+                    const updated = document.createElement('p');
+                    updated.className = 'stock-card-updated';
+                    updated.textContent = `Updated ${formatTimestamp(item.updated_at)}`;
+                    info.append(name, price, quantity, updated);
+                    card.append(info);
+                    stockGrid.append(card);
+                });
+            }
+
+            async function loadStock() {
+                refreshButton.disabled = true;
+                status.classList.remove('error');
+                status.textContent = 'Loading current stock…';
+                try {
+                    stockItems = await requestCurrentStock();
+                    status.textContent = stockItems.length
+                        ? `Showing ${stockItems.length} stock item${stockItems.length === 1 ? '' : 's'}. Last updated ${formatTimestamp(stockItems[0].updated_at)}.`
+                        : 'No stock has been published yet.';
+                    renderStock();
+                } catch (error) {
+                    status.classList.add('error');
+                    status.textContent = error instanceof Error ? error.message : 'Could not load current stock.';
+                    stockGrid.replaceChildren();
+                } finally {
+                    refreshButton.disabled = false;
+                }
+            }
+
+            async function checkAdminAccess() {
+                try {
+                    const hasAccess = await requestStockAction('access');
+                    clearButton.hidden = !hasAccess;
+                    adminHelp.hidden = hasAccess;
+                } catch (error) {
+                    clearButton.hidden = true;
+                    adminHelp.hidden = false;
+                    status.classList.add('error');
+                    status.textContent = error instanceof Error ? error.message : 'Could not verify admin access.';
+                }
+            }
+
+            async function clearStock() {
+                if (!window.confirm('Clear all published current stock? This cannot be undone.')) return;
+                clearButton.disabled = true;
+                status.classList.remove('error');
+                status.textContent = 'Clearing current stock…';
+                try {
+                    await requestStockAction('clear');
+                    searchInput.value = '';
+                    await loadStock();
+                } catch (error) {
+                    status.classList.add('error');
+                    status.textContent = error instanceof Error ? error.message : 'Could not clear current stock.';
+                } finally {
+                    clearButton.disabled = false;
+                }
+            }
+
+            refreshButton.addEventListener('click', loadStock);
+            clearButton.addEventListener('click', clearStock);
+            searchInput.addEventListener('input', renderStock);
+            window.addEventListener('focus', checkAdminAccess);
+            loadStock();
+            checkAdminAccess();
+        });
+    </script>
+</body>
+</html>
