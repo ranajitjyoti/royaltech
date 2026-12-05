@@ -22,15 +22,17 @@ alter table public.cakes_current_stock
 alter table public.cakes_current_stock enable row level security;
 
 revoke insert, update, delete on public.cakes_current_stock from anon, authenticated;
-grant select on public.cakes_current_stock to anon, authenticated;
+revoke select on public.cakes_current_stock from public, anon;
+grant select on public.cakes_current_stock to authenticated;
 grant insert, update, delete on public.cakes_current_stock to authenticated;
 
 drop policy if exists "Current cakes stock is public to read" on public.cakes_current_stock;
-create policy "Current cakes stock is public to read"
+drop policy if exists "Admins can read current cakes stock" on public.cakes_current_stock;
+create policy "Admins can read current cakes stock"
     on public.cakes_current_stock
     for select
-    to anon, authenticated
-    using (true);
+    to authenticated
+    using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
 
 drop policy if exists "Anyone can publish current cakes stock" on public.cakes_current_stock;
 drop policy if exists "Anyone can update current cakes stock" on public.cakes_current_stock;
@@ -66,15 +68,17 @@ create table if not exists public.cakes_current_stock_lots (
 alter table public.cakes_current_stock_lots enable row level security;
 
 revoke insert, update, delete on public.cakes_current_stock_lots from anon, authenticated;
-grant select on public.cakes_current_stock_lots to anon, authenticated;
+revoke select on public.cakes_current_stock_lots from public, anon;
+grant select on public.cakes_current_stock_lots to authenticated;
 grant insert, update, delete on public.cakes_current_stock_lots to authenticated;
 
 drop policy if exists "Current cakes stock lots are public to read" on public.cakes_current_stock_lots;
-create policy "Current cakes stock lots are public to read"
+drop policy if exists "Admins can read current cakes stock lots" on public.cakes_current_stock_lots;
+create policy "Admins can read current cakes stock lots"
     on public.cakes_current_stock_lots
     for select
-    to anon, authenticated
-    using (true);
+    to authenticated
+    using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
 
 drop policy if exists "Admins can add current cakes stock lots" on public.cakes_current_stock_lots;
 create policy "Admins can add current cakes stock lots"

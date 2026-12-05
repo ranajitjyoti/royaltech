@@ -1555,6 +1555,32 @@ if (isOrderCakesPage || isCurrentStockPage) {
         return Boolean(email && ADMIN_EMAILS.has(email));
     }
 
+    const stockPageAccessError = document.getElementById('stockPageAccessError');
+    if (document.getElementById('stockPageAccessGate')) {
+        function setStockPageAccess(allowed, errorMessage = '') {
+            document.body.classList.toggle('stock-access-pending', !allowed);
+            if (stockPageAccessError) {
+                stockPageAccessError.textContent = errorMessage;
+                stockPageAccessError.hidden = !errorMessage;
+            }
+        }
+
+        async function refreshStockPageAccess() {
+            try {
+                setStockPageAccess(await hasStockAdminAccess());
+            } catch (error) {
+                setStockPageAccess(false, toStockError(error, 'Could not verify admin sign-in.').message);
+            }
+        }
+
+        supabase.auth.onAuthStateChange((_event, session) => {
+            const email = session?.user?.email?.toLocaleLowerCase();
+            setStockPageAccess(Boolean(email && ADMIN_EMAILS.has(email)));
+        });
+        window.addEventListener('focus', refreshStockPageAccess);
+        refreshStockPageAccess();
+    }
+
     document.addEventListener('cakes-stock:access', async event => {
         const { resolve, reject } = event.detail ?? {};
         if (typeof resolve !== 'function' || typeof reject !== 'function') return;
@@ -1569,6 +1595,9 @@ if (isOrderCakesPage || isCurrentStockPage) {
         const { resolve, reject } = event.detail ?? {};
         if (typeof resolve !== 'function' || typeof reject !== 'function') return;
         try {
+            if (!await hasStockAdminAccess()) {
+                throw new Error('Sign in with an authorized admin account to view current stock.');
+            }
             const [stockResult, lotsResult] = await Promise.all([
                 supabase
                     .from('cakes_current_stock')

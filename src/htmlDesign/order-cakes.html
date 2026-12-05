@@ -17,6 +17,34 @@
             overflow-x: hidden;
             -webkit-text-size-adjust: 100%;
         }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 24px;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a {
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .stock-page-access-gate a:hover { background: #1e6b40; }
         .current-stock-button {
             position: fixed;
             top: max(14px, env(safe-area-inset-top));
@@ -923,7 +951,13 @@
         @media (max-width: 480px) { .search-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
-<body>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account to access this page, then return here.</p>
+        <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
 
     <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=expiry-3m-test-20261205" aria-label="Current stock">
         <span>Current stock</span>
@@ -1643,7 +1677,7 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <script type="module" src="./catalog-manager.js?v=stock-expired-removal-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-page-auth-20261205"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
