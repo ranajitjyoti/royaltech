@@ -123,6 +123,9 @@
             background: #fff;
             box-shadow: 0 4px 16px rgba(0,0,0,0.08);
         }
+        .stock-card.has-expired-stock {
+            box-shadow: 0 0 0 3px #b42318, 0 4px 16px rgba(0,0,0,0.08);
+        }
         .stock-card-media {
             position: relative;
             height: 200px;
@@ -531,54 +534,60 @@
                 return snake;
             }
 
+            function getStockItemAgeDetails(receivedAt, now) {
+                const addedAt = Date.parse(receivedAt);
+                if (!Number.isFinite(addedAt)) return null;
+
+                const ageMs = Math.max(0, now - addedAt);
+                const expired = ageMs >= SHELF_LIFE_MS;
+                return {
+                    ageMs,
+                    dayClass: expired ? 4 : Math.floor(ageMs / DAY_MS),
+                    expired,
+                    remainingMs: Math.max(0, SHELF_LIFE_MS - ageMs)
+                };
+            }
+
             function updateAgeIndicators() {
                 const expiredProducts = new Set();
                 const freshProducts = new Set();
                 const now = Date.now();
 
                 stockGrid.querySelectorAll('[data-lot-received-at]').forEach(lotElement => {
-                    const receivedAt = Date.parse(lotElement.dataset.lotReceivedAt);
                     const quantity = Number(lotElement.dataset.lotQuantity);
                     const statusElement = lotElement.querySelector('.stock-lot-state');
-                    if (!Number.isFinite(receivedAt) || !Number.isFinite(quantity)) {
+                    const ageDetails = getStockItemAgeDetails(lotElement.dataset.lotReceivedAt, now);
+                    if (!ageDetails || !Number.isFinite(quantity)) {
                         statusElement.textContent = 'Age unavailable';
                         freshProducts.add(lotElement.closest('.stock-lots')?.dataset.productKey);
                         return;
                     }
-                    const age = Math.max(0, now - receivedAt);
-                    const expired = age >= SHELF_LIFE_MS;
-                    const ageDay = Math.floor(age / DAY_MS);
                     let label;
-                    let key;
 
-                    if (expired) {
-                        label = `EXPIRED ${formatDuration(age - SHELF_LIFE_MS)} ago`;
-                        key = 'expired';
-                    } else if (ageDay === 0) {
-                        label = `Fresh · ${formatDuration(SHELF_LIFE_MS - age)} until expiry`;
-                        key = 'fresh';
-                    } else if (ageDay === 1) {
-                        label = `1 age day · ${formatDuration(SHELF_LIFE_MS - age)} until expiry`;
-                        key = 'day1';
+                    if (ageDetails.expired) {
+                        label = `EXPIRED ${formatDuration(ageDetails.ageMs - SHELF_LIFE_MS)} ago`;
                     } else {
-                        label = `2 age days · ${formatDuration(SHELF_LIFE_MS - age)} until expiry`;
-                        key = 'day2';
+                        label = ageDetails.dayClass === 0
+                            ? `Fresh · ${formatDuration(ageDetails.remainingMs)} until expiry`
+                            : `${ageDetails.dayClass} age day${ageDetails.dayClass === 1 ? '' : 's'} · ${formatDuration(ageDetails.remainingMs)} until expiry`;
                     }
 
-                    lotElement.classList.toggle('age1', key === 'day1');
-                    lotElement.classList.toggle('age2', key === 'day2');
-                    lotElement.classList.toggle('expired', expired);
+                    lotElement.classList.toggle('age1', ageDetails.dayClass === 1);
+                    lotElement.classList.toggle('age2', ageDetails.dayClass === 2);
+                    lotElement.classList.toggle('expired', ageDetails.expired);
                     statusElement.textContent = label;
                     const removeButton = lotElement.querySelector('.stock-remove-expired');
-                    if (removeButton) removeButton.hidden = !expired;
+                    if (removeButton) removeButton.hidden = !ageDetails.expired;
                     const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
-                    if (expired) expiredProducts.add(productKey);
+                    if (ageDetails.expired) expiredProducts.add(productKey);
                     else freshProducts.add(productKey);
                 });
 
                 stockGrid.querySelectorAll('.stock-card-media').forEach(media => {
                     const productKey = media.dataset.productKey;
-                    const hasOnlyExpiredStock = expiredProducts.has(productKey) && !freshProducts.has(productKey);
+                    const hasExpiredStock = expiredProducts.has(productKey);
+                    media.closest('.stock-card')?.classList.toggle('has-expired-stock', hasExpiredStock);
+                    const hasOnlyExpiredStock = hasExpiredStock && !freshProducts.has(productKey);
                     media.classList.toggle('has-expired-stock', hasOnlyExpiredStock);
                     const snake = media.querySelector('.stock-expiry-snake');
                     if (hasOnlyExpiredStock && !snake) {
@@ -648,14 +657,13 @@
                 save.className = 'stock-save-quantity';
                 save.type = 'submit';
                 save.textContent = 'Confirm count';
-                save.disabled = true;
 
                 function updateQuantity(delta) {
                     quantity = delta < 0
                         ? Math.max(0, quantity + delta)
                         : quantity + delta;
                     quantityValue.textContent = formatQuantity(quantity);
-                    save.disabled = !Number.isFinite(quantity) || quantity === originalQuantity;
+                    save.disabled = !Number.isFinite(quantity) || quantity < 0;
                 }
 
                 decrease.addEventListener('click', () => updateQuantity(-1));
@@ -665,18 +673,16 @@
                 form.append(label, controls);
                 form.addEventListener('submit', async event => {
                     event.preventDefault();
-                    if (!Number.isFinite(quantity) || quantity < 0 || quantity === originalQuantity) {
+                    if (!Number.isFinite(quantity) || quantity < 0) {
                         status.classList.add('error');
-                        status.textContent = quantity === originalQuantity
-                            ? 'Change the count before confirming.'
-                            : `Enter a valid non-negative count for ${item.name}.`;
+                        status.textContent = `Enter a valid non-negative count for ${item.name}.`;
                         return;
                     }
 
                     const formButtons = form.querySelectorAll('button');
                     formButtons.forEach(button => { button.disabled = true; });
                     status.classList.remove('error');
-                    status.textContent = `Updating ${item.name}; increases are fresh and reductions remove oldest stock first…`;
+                    status.textContent = `Confirming ${item.name} count…`;
                     try {
                         await requestStockAction('reconcile', {
                             item: {
@@ -687,14 +693,19 @@
                                 quantity
                             }
                         });
-                        await loadStock(`${item.name} count updated. New stock is fresh; reductions use FIFO.`);
+                        const confirmationMessage = quantity > originalQuantity
+                            ? 'New stock is fresh.'
+                            : quantity < originalQuantity
+                                ? 'Reductions used FIFO.'
+                                : 'Existing stock ages were retained.';
+                        await loadStock(`${item.name} count confirmed. ${confirmationMessage}`);
                     } catch (error) {
                         status.classList.add('error');
                         status.textContent = error instanceof Error ? error.message : `Could not update ${item.name}.`;
                     } finally {
                         decrease.disabled = false;
                         increase.disabled = false;
-                        save.disabled = !Number.isFinite(quantity) || quantity === originalQuantity;
+                        save.disabled = !Number.isFinite(quantity) || quantity < 0;
                     }
                 });
                 return form;
@@ -721,13 +732,14 @@
 
             function renderStock() {
                 const query = searchInput.value.trim().toLocaleLowerCase();
-                const visibleItems = stockItems.filter(item => item.name.toLocaleLowerCase().includes(query));
+                const availableItems = stockItems.filter(item => Number(item.quantity) > 0);
+                const visibleItems = availableItems.filter(item => item.name.toLocaleLowerCase().includes(query));
                 stockGrid.replaceChildren();
 
                 if (!visibleItems.length) {
                     const empty = document.createElement('p');
                     empty.className = 'stock-empty';
-                    empty.textContent = stockItems.length
+                    empty.textContent = availableItems.length
                         ? `No stock items match "${searchInput.value.trim()}".`
                         : 'No current stock has been published yet.';
                     stockGrid.append(empty);
@@ -861,8 +873,9 @@
                     const stockData = await requestStockAction('load');
                     stockItems = stockData.items;
                     stockLots = stockData.lots;
-                    status.textContent = successMessage || (stockItems.length
-                        ? `Showing ${stockItems.length} stock item${stockItems.length === 1 ? '' : 's'}. Last updated ${formatTimestamp(stockItems[0].updated_at)}.`
+                    const availableItems = stockItems.filter(item => Number(item.quantity) > 0);
+                    status.textContent = successMessage || (availableItems.length
+                        ? `Showing ${availableItems.length} stock item${availableItems.length === 1 ? '' : 's'}. Last updated ${formatTimestamp(availableItems[0].updated_at)}.`
                         : 'No stock has been published yet.');
                     renderStock();
                 } catch (error) {
