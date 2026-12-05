@@ -1534,10 +1534,10 @@ async function startAdmin() {
 }
 
 function toStockError(error, fallback) {
-    if (error instanceof Error) return error;
     if (error && typeof error === 'object') {
-        const parts = ['message', 'details', 'hint', 'code']
+        const parts = ['message', 'details', 'hint', 'code', 'cause']
             .map(key => error[key])
+            .map(value => value && typeof value === 'object' && typeof value.message === 'string' ? value.message : value)
             .filter(value => typeof value === 'string' && value.trim());
         return new Error(parts.length ? parts.join(' — ') : fallback);
     }
@@ -1592,6 +1592,7 @@ if (location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')) {
             if (error) throw error;
             resolve();
         } catch (error) {
+            console.error('Could not update current stock:', error);
             reject(toStockError(error, 'Could not update current stock.'));
         }
     });
