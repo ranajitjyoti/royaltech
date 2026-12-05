@@ -2033,6 +2033,8 @@
                     stockUpdateStatus.textContent = action === 'add'
                         ? 'New stock added to the existing quantities.'
                         : 'Current stock quantities updated.';
+                    closeDrawer();
+                    window.location.assign(currentStockButton.href);
                 } catch (error) {
                     stockUpdateStatus.classList.add('error');
                     stockUpdateStatus.textContent = error instanceof Error
