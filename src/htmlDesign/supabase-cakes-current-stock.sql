@@ -304,6 +304,78 @@ $$;
 revoke all on function public.set_cakes_current_stock(jsonb) from public, anon;
 grant execute on function public.set_cakes_current_stock(jsonb) to authenticated;
 
+create or replace function public.remove_expired_cakes_current_stock_lot(p_lot_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    stock_key text;
+    current_quantity numeric;
+    lot_quantity numeric;
+    lot_received_at timestamptz;
+    total_lot_quantity numeric;
+begin
+    if p_lot_id is null then
+        raise exception 'Select an expired stock lot to remove.';
+    end if;
+
+    select product_key
+    into stock_key
+    from public.cakes_current_stock_lots
+    where lot_id = p_lot_id;
+
+    if not found then
+        raise exception 'This stock lot no longer exists. Refresh and try again.';
+    end if;
+
+    select quantity
+    into current_quantity
+    from public.cakes_current_stock
+    where product_key = stock_key
+    for update;
+
+    if not found then
+        raise exception 'The product for this stock lot no longer exists.';
+    end if;
+
+    select quantity, received_at
+    into lot_quantity, lot_received_at
+    from public.cakes_current_stock_lots
+    where lot_id = p_lot_id
+      and product_key = stock_key
+    for update;
+
+    if not found then
+        raise exception 'This stock lot was already removed. Refresh and try again.';
+    end if;
+
+    if lot_received_at > now() - interval '90 seconds' then
+        raise exception 'This stock lot has not expired. Refresh and try again.';
+    end if;
+
+    select coalesce(sum(quantity), 0)
+    into total_lot_quantity
+    from public.cakes_current_stock_lots
+    where product_key = stock_key;
+
+    if total_lot_quantity <> current_quantity then
+        raise exception 'Stock age history does not match the current quantity. Refresh and try again.';
+    end if;
+
+    delete from public.cakes_current_stock_lots
+    where lot_id = p_lot_id;
+
+    update public.cakes_current_stock
+    set quantity = current_quantity - lot_quantity
+    where product_key = stock_key;
+end;
+$$;
+
+revoke all on function public.remove_expired_cakes_current_stock_lot(uuid) from public, anon;
+grant execute on function public.remove_expired_cakes_current_stock_lot(uuid) to authenticated;
+
 create or replace function public.touch_cakes_current_stock_updated_at()
 returns trigger
 language plpgsql

@@ -123,17 +123,71 @@
             background: #fff;
             box-shadow: 0 4px 16px rgba(0,0,0,0.08);
         }
+        .stock-card-media {
+            position: relative;
+            height: 200px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
+        }
+        .stock-card-preview {
+            display: block;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+        }
+        .stock-card-preview:focus-visible {
+            outline: 3px solid #1a3d2b;
+            outline-offset: -4px;
+        }
         .stock-card-image {
             display: block;
             width: 100%;
-            height: 200px;
+            height: 100%;
             object-fit: cover;
-            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
         }
         .stock-card-placeholder {
             display: grid;
             place-items: center;
             font-size: 3rem;
+        }
+        .stock-card-media.has-expired-stock::after {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            border: 4px solid #b42318;
+            box-shadow: inset 0 0 18px 4px rgba(180, 35, 24, 0.8);
+            content: '';
+            pointer-events: none;
+            animation: expiredImageGlow 1.2s ease-in-out infinite alternate;
+        }
+        .stock-expiry-snake {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            pointer-events: none;
+        }
+        .stock-expiry-snake rect {
+            fill: none;
+            stroke: #ff1717;
+            stroke-width: 5;
+            stroke-linecap: round;
+            stroke-dasharray: 14 86;
+            stroke-dashoffset: 0;
+            vector-effect: non-scaling-stroke;
+            filter: drop-shadow(0 0 5px #ff1717);
+            animation: expirySnakeTravel 1.7s linear infinite;
+        }
+        @keyframes expirySnakeTravel { to { stroke-dashoffset: -100; } }
+        @keyframes expiredImageGlow {
+            from { box-shadow: inset 0 0 10px 2px rgba(180, 35, 24, 0.55); }
+            to { box-shadow: inset 0 0 22px 6px rgba(180, 35, 24, 0.95); }
         }
         .stock-card-info {
             display: flex;
@@ -149,6 +203,29 @@
             font-weight: 600;
             overflow-wrap: anywhere;
         }
+        .stock-card-title-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .stock-card-details { margin-top: 6px; }
+        .stock-card-details summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 7px 0;
+            border-top: 1px solid #e5eee8;
+            color: #2e8b57;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            list-style: none;
+        }
+        .stock-card-details summary::-webkit-details-marker { display: none; }
+        .stock-card-details summary::after { content: '+'; font-size: 1rem; }
+        .stock-card-details[open] summary::after { content: '−'; }
+        .stock-card-detail-content { padding-top: 6px; }
         .stock-card-price {
             margin: 2px 0 0;
             color: #1a3d2b;
@@ -156,10 +233,12 @@
             font-weight: 700;
         }
         .stock-card-quantity {
+            flex-shrink: 0;
             margin: 0;
             color: #4a7c5e;
-            font-size: 0.85rem;
+            font-size: 0.72rem;
             font-weight: 600;
+            white-space: nowrap;
         }
         .stock-card-updated {
             margin: auto 0 0;
@@ -227,42 +306,75 @@
         }
         .stock-lot-state { margin-top: 3px; color: #4a7c5e; font-weight: 600; }
         .stock-lot.expired .stock-lot-state { color: #fff; }
+        .stock-remove-expired {
+            margin-top: 8px;
+            padding: 6px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: #fff;
+            color: #b42318;
+            font: inherit;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .stock-remove-expired:disabled { opacity: 0.65; cursor: wait; }
         .stock-manage-form {
             display: flex;
-            align-items: center;
-            flex-wrap: wrap;
+            flex-direction: column;
             gap: 8px;
             margin-top: 14px;
             padding-top: 12px;
             border-top: 1px solid #e5eee8;
         }
         .stock-manage-form label {
-            flex: 1 0 100%;
             color: #4a7c5e;
             font-size: 0.74rem;
             font-weight: 600;
         }
-        .stock-manage-form input {
-            width: 100px;
-            padding: 8px;
-            border: 1px solid #c8dacf;
-            border-radius: 7px;
-            font: inherit;
+        .stock-quantity-controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 4px;
+            width: 100%;
         }
         .stock-qty-step, .stock-save-quantity {
             min-height: 36px;
-            padding: 6px 11px;
             border: 0;
             border-radius: 7px;
-            background: #e8f5ee;
-            color: #1a3d2b;
             font: inherit;
             font-weight: 600;
             cursor: pointer;
         }
+        .stock-qty-step {
+            flex: 0 0 32px;
+            width: 32px;
+            padding: 4px;
+            background: #e8f5ee;
+            color: #1a3d2b;
+        }
+        .stock-quantity-value {
+            flex: 1 1 32px;
+            min-width: 24px;
+            padding: 6px 2px;
+            border: 1px solid #c8dacf;
+            border-radius: 7px;
+            background: #fff;
+            color: #1a3d2b;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
         .stock-save-quantity {
+            flex: 0 1 auto;
+            min-width: 0;
+            padding: 6px 8px;
             background: #2e8b57;
             color: #fff;
+            font-size: 0.72rem;
+            white-space: nowrap;
         }
         .stock-qty-step:disabled, .stock-save-quantity:disabled {
             opacity: 0.6;
@@ -283,7 +395,7 @@
         @media (max-width: 768px) {
             .stock-main { width: 94%; }
             .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-            .stock-card-image { height: 180px; }
+            .stock-card-media { height: 180px; }
         }
         @media (max-width: 480px) {
             .stock-hero { padding: 22px 4%; }
@@ -291,15 +403,22 @@
             .back-link { padding: 8px 12px; font-size: 0.75rem; }
             .stock-main { width: 95%; padding-top: 22px; }
             .stock-grid { gap: 12px; }
-            .stock-card-image { height: 150px; }
+            .stock-card-media { height: 150px; }
             .stock-card-info { padding: 10px 12px 14px; }
+            .stock-qty-step { flex-basis: 26px; width: 26px; min-height: 32px; }
+            .stock-quantity-controls { gap: 3px; }
+            .stock-quantity-value { min-width: 20px; font-size: 0.72rem; }
+            .stock-save-quantity { padding: 6px 5px; font-size: 0.62rem; }
             .stock-age-overview { padding: 12px; }
             .stock-age-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 360px) {
             .stock-hero-inner { flex-direction: column; }
             .stock-grid { grid-template-columns: 1fr; }
-            .stock-card-image { height: 190px; }
+            .stock-card-media { height: 190px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .stock-card-media.has-expired-stock::after, .stock-expiry-snake rect { animation: none; }
         }
     </style>
 </head>
@@ -307,7 +426,7 @@
     <header class="stock-hero">
         <div class="stock-hero-inner">
             <h1>Current Shop Stock</h1>
-            <a class="back-link" href="./order-cakes.html">Back to Order Cakes</a>
+            <a class="back-link" href="./order-cakes.html?v=expiry-90s-test-20261205">Back to Order Cakes</a>
         </div>
     </header>
 
@@ -325,17 +444,17 @@
         </p>
         <section class="stock-age-overview" aria-label="Stock age summary">
             <h2>Stock age overview</h2>
-            <p class="stock-age-note">Demo clock: 60 seconds = 1 age day; stock is marked expired after 180 seconds. Expired stock remains in the total until manually adjusted.</p>
+            <p class="stock-age-note">Testing mode: 30 seconds represents one age day, and stock expires after 90 seconds. Expired stock remains in the total until manually adjusted.</p>
             <div class="stock-age-summary" id="stockAgeSummary"></div>
         </section>
         <input class="stock-search" id="stockSearch" type="search" placeholder="Search current stock..." aria-label="Search current stock" autocomplete="off">
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=stock-age-monitor-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-expired-removal-20261205"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const DAY_MS = 60 * 1000;
+            const DAY_MS = 30 * 1000;
             const SHELF_LIFE_MS = 3 * DAY_MS;
             const status = document.getElementById('stockStatus');
             const refreshButton = document.getElementById('refreshStock');
@@ -386,13 +505,36 @@
 
             function formatDuration(milliseconds) {
                 const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+                const days = Math.floor(totalSeconds / 86400);
+                const hours = Math.floor((totalSeconds % 86400) / 3600);
                 const minutes = Math.floor(totalSeconds / 60);
                 const seconds = totalSeconds % 60;
+                if (days) return `${days}d ${hours}h`;
+                if (hours) return `${hours}h ${minutes % 60}m`;
                 return minutes ? `${minutes}m ${String(seconds).padStart(2, '0')}s` : `${seconds}s`;
+            }
+
+            function createExpirySnake() {
+                const snake = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                snake.classList.add('stock-expiry-snake');
+                snake.setAttribute('viewBox', '0 0 100 100');
+                snake.setAttribute('preserveAspectRatio', 'none');
+                snake.setAttribute('aria-hidden', 'true');
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                path.setAttribute('x', '3');
+                path.setAttribute('y', '3');
+                path.setAttribute('width', '94');
+                path.setAttribute('height', '94');
+                path.setAttribute('rx', '8');
+                path.setAttribute('pathLength', '100');
+                snake.append(path);
+                return snake;
             }
 
             function updateAgeIndicators() {
                 const counts = { fresh: 0, day1: 0, day2: 0, expired: 0 };
+                const expiredProducts = new Set();
+                const freshProducts = new Set();
                 const now = Date.now();
 
                 stockGrid.querySelectorAll('[data-lot-received-at]').forEach(lotElement => {
@@ -401,6 +543,7 @@
                     const statusElement = lotElement.querySelector('.stock-lot-state');
                     if (!Number.isFinite(receivedAt) || !Number.isFinite(quantity)) {
                         statusElement.textContent = 'Age unavailable';
+                        freshProducts.add(lotElement.closest('.stock-lots')?.dataset.productKey);
                         return;
                     }
                     const age = Math.max(0, now - receivedAt);
@@ -427,7 +570,24 @@
                     lotElement.classList.toggle('age2', key === 'day2');
                     lotElement.classList.toggle('expired', expired);
                     statusElement.textContent = label;
+                    const removeButton = lotElement.querySelector('.stock-remove-expired');
+                    if (removeButton) removeButton.hidden = !expired;
+                    const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
+                    if (expired) expiredProducts.add(productKey);
+                    else freshProducts.add(productKey);
                     counts[key] += quantity;
+                });
+
+                stockGrid.querySelectorAll('.stock-card-media').forEach(media => {
+                    const productKey = media.dataset.productKey;
+                    const hasOnlyExpiredStock = expiredProducts.has(productKey) && !freshProducts.has(productKey);
+                    media.classList.toggle('has-expired-stock', hasOnlyExpiredStock);
+                    const snake = media.querySelector('.stock-expiry-snake');
+                    if (hasOnlyExpiredStock && !snake) {
+                        media.append(createExpirySnake());
+                    } else if (!hasOnlyExpiredStock && snake) {
+                        snake.remove();
+                    }
                 });
 
                 const summaryItems = [
@@ -454,47 +614,57 @@
 
                 const form = document.createElement('form');
                 form.className = 'stock-manage-form';
+                const originalQuantity = Number(item.quantity);
+                let quantity = originalQuantity;
                 const label = document.createElement('label');
                 label.textContent = 'Current showcase count';
-                const input = document.createElement('input');
-                input.type = 'number';
-                input.min = '0';
-                input.step = '0.001';
-                input.required = true;
-                input.value = Number(item.quantity).toString();
-                input.setAttribute('aria-label', `Current showcase count for ${item.name}`);
+                const controls = document.createElement('div');
+                controls.className = 'stock-quantity-controls';
 
                 const decrease = document.createElement('button');
                 decrease.className = 'stock-qty-step';
                 decrease.type = 'button';
                 decrease.textContent = '−';
                 decrease.setAttribute('aria-label', `Decrease ${item.name} count`);
-                decrease.addEventListener('click', () => {
-                    input.value = Math.max(0, (Number(input.value) || 0) - 1).toString();
-                });
+
+                const quantityValue = document.createElement('output');
+                quantityValue.className = 'stock-quantity-value';
+                quantityValue.textContent = formatQuantity(quantity);
+                quantityValue.setAttribute('aria-label', `Current count for ${item.name}`);
+                quantityValue.setAttribute('aria-live', 'polite');
 
                 const increase = document.createElement('button');
                 increase.className = 'stock-qty-step';
                 increase.type = 'button';
                 increase.textContent = '+';
                 increase.setAttribute('aria-label', `Increase ${item.name} count`);
-                increase.addEventListener('click', () => {
-                    input.value = ((Number(input.value) || 0) + 1).toString();
-                });
 
                 const save = document.createElement('button');
                 save.className = 'stock-save-quantity';
                 save.type = 'submit';
                 save.textContent = 'Confirm count';
+                save.disabled = true;
 
-                form.append(label, decrease, input, increase, save);
+                function updateQuantity(delta) {
+                    quantity = delta < 0
+                        ? Math.max(0, quantity + delta)
+                        : quantity + delta;
+                    quantityValue.textContent = formatQuantity(quantity);
+                    save.disabled = !Number.isFinite(quantity) || quantity === originalQuantity;
+                }
+
+                decrease.addEventListener('click', () => updateQuantity(-1));
+                increase.addEventListener('click', () => updateQuantity(1));
+
+                controls.append(decrease, quantityValue, increase, save);
+                form.append(label, controls);
                 form.addEventListener('submit', async event => {
                     event.preventDefault();
-                    const quantity = Number(input.value);
-                    if (!Number.isFinite(quantity) || quantity < 0) {
+                    if (!Number.isFinite(quantity) || quantity < 0 || quantity === originalQuantity) {
                         status.classList.add('error');
-                        status.textContent = `Enter a valid non-negative count for ${item.name}.`;
-                        input.focus();
+                        status.textContent = quantity === originalQuantity
+                            ? 'Change the count before confirming.'
+                            : `Enter a valid non-negative count for ${item.name}.`;
                         return;
                     }
 
@@ -517,10 +687,31 @@
                         status.classList.add('error');
                         status.textContent = error instanceof Error ? error.message : `Could not update ${item.name}.`;
                     } finally {
-                        formButtons.forEach(button => { button.disabled = false; });
+                        decrease.disabled = false;
+                        increase.disabled = false;
+                        save.disabled = !Number.isFinite(quantity) || quantity === originalQuantity;
                     }
                 });
                 return form;
+            }
+
+            async function removeExpiredLot(item, lot, button) {
+                if (!window.confirm(`Remove ${formatQuantity(lot.quantity)} expired item(s) from ${item.name} and subtract them from current stock?`)) {
+                    return;
+                }
+
+                button.disabled = true;
+                status.classList.remove('error');
+                status.textContent = `Removing expired stock from ${item.name}…`;
+                try {
+                    await requestStockAction('remove-expired', { lotId: lot.lot_id });
+                    await loadStock(`${formatQuantity(lot.quantity)} expired item(s) removed from ${item.name}.`);
+                } catch (error) {
+                    status.classList.add('error');
+                    status.textContent = error instanceof Error ? error.message : `Could not remove expired stock from ${item.name}.`;
+                } finally {
+                    if (button.isConnected) button.disabled = false;
+                }
             }
 
             function renderStock() {
@@ -542,6 +733,14 @@
                 visibleItems.forEach(item => {
                     const card = document.createElement('article');
                     card.className = 'stock-card';
+                    const media = document.createElement('div');
+                    media.className = 'stock-card-media';
+                    media.dataset.productKey = item.product_key;
+                    const previewButton = document.createElement('button');
+                    previewButton.className = 'stock-card-preview';
+                    previewButton.type = 'button';
+                    previewButton.setAttribute('aria-label', `Show details for ${item.name}`);
+                    previewButton.setAttribute('aria-expanded', 'false');
                     if (item.image_url) {
                         const image = document.createElement('img');
                         image.className = 'stock-card-image';
@@ -555,34 +754,45 @@
                             placeholder.textContent = '🎂';
                             image.replaceWith(placeholder);
                         }, { once: true });
-                        card.append(image);
+                        previewButton.append(image);
                     } else {
                         const placeholder = document.createElement('div');
                         placeholder.className = 'stock-card-image stock-card-placeholder';
                         placeholder.setAttribute('aria-hidden', 'true');
                         placeholder.textContent = '🎂';
-                        card.append(placeholder);
+                        previewButton.append(placeholder);
                     }
+                    media.append(previewButton);
+                    card.append(media);
 
                     const info = document.createElement('div');
                     info.className = 'stock-card-info';
                     const name = document.createElement('h2');
                     name.className = 'stock-card-name';
                     name.textContent = item.name;
-                    const price = document.createElement('p');
-                    price.className = 'stock-card-price';
-                    price.textContent = item.price === null ? 'Price on request' : formatPrice(item.price);
+                    const titleRow = document.createElement('div');
+                    titleRow.className = 'stock-card-title-row';
                     const quantity = document.createElement('p');
                     quantity.className = 'stock-card-quantity';
                     quantity.textContent = `${formatQuantity(item.quantity)} available`;
+                    titleRow.append(name, quantity);
+                    const details = document.createElement('details');
+                    details.className = 'stock-card-details';
+                    const more = document.createElement('summary');
+                    more.textContent = 'More';
+                    const detailContent = document.createElement('div');
+                    detailContent.className = 'stock-card-detail-content';
+                    const price = document.createElement('p');
+                    price.className = 'stock-card-price';
+                    price.textContent = item.price === null ? 'Price on request' : formatPrice(item.price);
                     const updated = document.createElement('p');
                     updated.className = 'stock-card-updated';
                     updated.textContent = `Updated ${formatTimestamp(item.updated_at)}`;
-                    info.append(name, price, quantity);
 
                     const itemLots = stockLots.filter(lot => lot.product_key === item.product_key);
                     const lotsContainer = document.createElement('div');
                     lotsContainer.className = 'stock-lots';
+                    lotsContainer.dataset.productKey = item.product_key;
                     if (itemLots.length) {
                         itemLots.forEach(lot => {
                             const lotElement = document.createElement('div');
@@ -599,6 +809,16 @@
                             lotState.className = 'stock-lot-state';
                             line.append(lotQuantity, received);
                             lotElement.append(line, lotState);
+                            if (canManageStock) {
+                                const removeButton = document.createElement('button');
+                                removeButton.className = 'stock-remove-expired';
+                                removeButton.type = 'button';
+                                removeButton.textContent = 'Remove item';
+                                removeButton.hidden = true;
+                                removeButton.setAttribute('aria-label', `Remove ${formatQuantity(lot.quantity)} expired items from ${item.name}`);
+                                removeButton.addEventListener('click', () => removeExpiredLot(item, lot, removeButton));
+                                lotElement.append(removeButton);
+                            }
                             lotsContainer.append(lotElement);
                         });
                     } else {
@@ -609,9 +829,19 @@
                             : 'No available stock lots.';
                         lotsContainer.append(noLots);
                     }
-                    info.append(lotsContainer, updated);
+                    detailContent.append(price, lotsContainer, updated);
                     const editor = createStockEditor(item);
-                    if (editor) info.append(editor);
+                    if (editor) detailContent.append(editor);
+                    details.append(more, detailContent);
+                    details.addEventListener('toggle', () => {
+                        more.textContent = details.open ? 'Less' : 'More';
+                        previewButton.setAttribute('aria-expanded', String(details.open));
+                    });
+                    previewButton.addEventListener('click', () => {
+                        details.open = true;
+                        details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    });
+                    info.append(titleRow, details);
                     card.append(info);
                     stockGrid.append(card);
                 });

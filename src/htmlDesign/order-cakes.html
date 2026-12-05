@@ -30,8 +30,13 @@
             text-decoration: none;
         }
         .current-stock-button:hover { background: #e8f5ee; }
-        .current-stock-button.has-expired { border-color: #b42318; }
+        .current-stock-button.has-expired {
+            border-color: #b42318;
+            animation: currentStockExpiredGlow 1.2s ease-in-out infinite alternate;
+        }
         .current-stock-alert {
+            position: relative;
+            z-index: 3;
             padding: 3px 8px;
             border-radius: 999px;
             background: #b42318;
@@ -39,6 +44,39 @@
             font-size: 0.68rem;
             font-weight: 700;
             white-space: nowrap;
+        }
+        .current-stock-button > span:first-child {
+            position: relative;
+            z-index: 3;
+        }
+        .current-stock-snake {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            pointer-events: none;
+        }
+        .current-stock-snake[hidden] { display: none !important; }
+        .current-stock-snake rect {
+            fill: none;
+            stroke: #ff1717;
+            stroke-width: 5;
+            stroke-linecap: round;
+            stroke-dasharray: 14 86;
+            stroke-dashoffset: 0;
+            vector-effect: non-scaling-stroke;
+            filter: drop-shadow(0 0 4px #ff1717);
+            animation: expirySnakeTravel 1.7s linear infinite;
+        }
+        @keyframes currentStockExpiredGlow {
+            from { box-shadow: 0 3px 14px rgba(0,0,0,0.2); }
+            to { box-shadow: 0 3px 22px 5px rgba(180,35,24,0.8); }
+        }
+        @keyframes expirySnakeTravel { to { stroke-dashoffset: -100; } }
+        @media (prefers-reduced-motion: reduce) {
+            .current-stock-button.has-expired, .current-stock-snake rect { animation: none; }
         }
 
         /* ── Container ── */
@@ -853,9 +891,12 @@
 </head>
 <body>
 
-    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html" aria-label="Current stock">
+    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=expiry-90s-test-20261205" aria-label="Current stock">
         <span>Current stock</span>
         <span class="current-stock-alert" id="expiredStockAlert" hidden></span>
+        <svg class="current-stock-snake" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true">
+            <rect x="3" y="5" width="94" height="90" rx="22" pathLength="100"></rect>
+        </svg>
     </a>
 
     <!-- Hero -->
@@ -1568,7 +1609,7 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <script type="module" src="./catalog-manager.js?v=stock-age-monitor-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-expired-removal-20261205"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
@@ -1634,6 +1675,7 @@
             const stockAdminHelp = document.getElementById('stockAdminHelp');
             const currentStockButton = document.getElementById('currentStockButton');
             const expiredStockAlert = document.getElementById('expiredStockAlert');
+            const currentStockSnake = currentStockButton.querySelector('.current-stock-snake');
 
             // cartData: key = cake name, value = { qty, price, imgSrc }
             const cartData = {};
@@ -1641,6 +1683,7 @@
             let customItemSequence = 0;
             let isPublishingStock = false;
             let currentStockLots = [];
+            const STOCK_SHELF_LIFE_MS = 90 * 1000;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
@@ -1684,7 +1727,7 @@
                 const now = Date.now();
                 const expiredProducts = new Set(currentStockLots
                     .filter(lot => Number.isFinite(Date.parse(lot.received_at))
-                        && now - Date.parse(lot.received_at) >= 180000
+                        && now - Date.parse(lot.received_at) >= STOCK_SHELF_LIFE_MS
                         && Number(lot.quantity) > 0)
                     .map(lot => lot.product_key));
                 const expiredCount = expiredProducts.size;
@@ -1692,6 +1735,7 @@
                 expiredStockAlert.hidden = expiredCount === 0;
                 expiredStockAlert.textContent = expiredCount ? `${expiredCount} expired` : '';
                 currentStockButton.classList.toggle('has-expired', expiredCount > 0);
+                currentStockSnake.hidden = expiredCount === 0;
                 currentStockButton.setAttribute(
                     'aria-label',
                     expiredCount
