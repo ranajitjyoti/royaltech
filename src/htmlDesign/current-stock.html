@@ -336,6 +336,20 @@
         }
         .stock-lot-state { margin-top: 3px; color: #4a7c5e; font-weight: 600; }
         .stock-lot.expired .stock-lot-state { color: #fff; }
+        .stock-lot-edit { margin-top: 8px; }
+        .stock-lot-edit summary {
+            color: #1a3d2b;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .stock-lot-edit[open] summary { margin-bottom: 8px; }
+        .stock-lot-edit .stock-manage-form {
+            margin-top: 0;
+            padding: 8px;
+            border: 1px solid #e5eee8;
+            border-radius: 6px;
+            background: #fff;
+        }
         .stock-remove-expired {
             margin-top: 8px;
             padding: 6px 10px;
@@ -361,6 +375,32 @@
             color: #4a7c5e;
             font-size: 0.74rem;
             font-weight: 600;
+        }
+        .stock-receiving-fields {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .stock-receiving-fields label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .stock-receiving-fields input {
+            width: 100%;
+            min-width: 0;
+            min-height: 36px;
+            padding: 6px 8px;
+            border: 1px solid #c8dacf;
+            border-radius: 7px;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.78rem;
+        }
+        .stock-receiving-note {
+            margin: 0;
+            color: #607466;
+            font-size: 0.68rem;
         }
         .stock-quantity-controls {
             display: flex;
@@ -487,7 +527,7 @@
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=stock-page-auth-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-lot-date-edit-20261206"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const DAY_MS = 60 * 1000;
@@ -538,6 +578,19 @@
 
             function formatQuantity(value) {
                 return Number(value).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+            }
+
+            function toLocalDateValue(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            function toLocalTimeValue(date) {
+                const hours = String(date.getHours()).padStart(2, '0');
+                const minutes = String(date.getMinutes()).padStart(2, '0');
+                return `${hours}:${minutes}`;
             }
 
             function formatDuration(milliseconds) {
@@ -713,8 +766,7 @@
                         return;
                     }
 
-                    const formButtons = form.querySelectorAll('button');
-                    formButtons.forEach(button => { button.disabled = true; });
+                    form.querySelectorAll('button').forEach(button => { button.disabled = true; });
                     status.classList.remove('error');
                     status.textContent = `Confirming ${item.name} count…`;
                     try {
@@ -728,7 +780,7 @@
                             }
                         });
                         const confirmationMessage = quantity > originalQuantity
-                            ? 'New stock is fresh.'
+                            ? 'New stock was added as a new lot.'
                             : quantity < originalQuantity
                                 ? 'Reductions used FIFO.'
                                 : 'Existing stock ages were retained.';
@@ -743,6 +795,102 @@
                     }
                 });
                 return form;
+            }
+
+            function createLotDateEditor(item, lot) {
+                if (!canManageStock) return null;
+
+                const details = document.createElement('details');
+                details.className = 'stock-lot-edit';
+                const summary = document.createElement('summary');
+                summary.textContent = 'More';
+                details.append(summary);
+                details.addEventListener('toggle', () => {
+                    summary.textContent = details.open ? 'Less' : 'More';
+                });
+
+                const form = document.createElement('form');
+                form.className = 'stock-manage-form';
+                const receivingDate = new Date(lot.received_at);
+                const editorNow = new Date();
+                const earliestDate = new Date(editorNow);
+                earliestDate.setDate(earliestDate.getDate() - 3);
+                const dateInput = document.createElement('input');
+                dateInput.type = 'date';
+                dateInput.required = true;
+                dateInput.min = toLocalDateValue(earliestDate);
+                dateInput.max = toLocalDateValue(editorNow);
+                const timeInput = document.createElement('input');
+                timeInput.type = 'time';
+                timeInput.required = true;
+                dateInput.value = Number.isNaN(receivingDate.getTime()) ? '' : toLocalDateValue(receivingDate);
+                timeInput.value = Number.isNaN(receivingDate.getTime()) ? '06:00' : toLocalTimeValue(receivingDate);
+                dateInput.setAttribute('aria-label', `Receiving date for this ${item.name} lot`);
+                timeInput.setAttribute('aria-label', `Receiving time for this ${item.name} lot`);
+                dateInput.addEventListener('change', () => {
+                    timeInput.value = '06:00';
+                });
+
+                const fields = document.createElement('div');
+                fields.className = 'stock-receiving-fields';
+                const dateLabel = document.createElement('label');
+                dateLabel.textContent = 'Receiving date';
+                dateLabel.append(dateInput);
+                const timeLabel = document.createElement('label');
+                timeLabel.textContent = 'Receiving time';
+                timeLabel.append(timeInput);
+                fields.append(dateLabel, timeLabel);
+
+                const note = document.createElement('p');
+                note.className = 'stock-receiving-note';
+                note.textContent = 'Today or up to 3 days ago; changing the date resets time to 6:00 AM.';
+                const save = document.createElement('button');
+                save.className = 'stock-save-quantity';
+                save.type = 'submit';
+                save.textContent = 'Save date and time';
+                form.append(fields, note, save);
+
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    const now = new Date();
+                    const minimumDate = new Date(now);
+                    minimumDate.setDate(minimumDate.getDate() - 3);
+                    dateInput.min = toLocalDateValue(minimumDate);
+                    dateInput.max = toLocalDateValue(now);
+                    const selectedDate = new Date(`${dateInput.value}T${timeInput.value}`);
+                    if (!dateInput.value || !timeInput.value
+                        || dateInput.value < dateInput.min
+                        || dateInput.value > dateInput.max
+                        || Number.isNaN(selectedDate.getTime())
+                        || selectedDate > now) {
+                        status.classList.add('error');
+                        status.textContent = `Choose a valid receiving date and time for this ${item.name} lot (today or up to 3 days ago, not in the future).`;
+                        return;
+                    }
+
+                    dateInput.disabled = true;
+                    timeInput.disabled = true;
+                    save.disabled = true;
+                    status.classList.remove('error');
+                    status.textContent = `Updating ${item.name} lot receiving date…`;
+                    try {
+                        await requestStockAction('update-lot-date', {
+                            lotId: lot.lot_id,
+                            receivedAt: selectedDate.toISOString()
+                        });
+                        await loadStock(`${item.name} lot receiving date updated.`);
+                    } catch (error) {
+                        status.classList.add('error');
+                        status.textContent = error instanceof Error ? error.message : `Could not update ${item.name} lot.`;
+                    } finally {
+                        if (dateInput.isConnected) dateInput.disabled = false;
+                        if (timeInput.isConnected) timeInput.disabled = false;
+                        if (save.isConnected) save.disabled = false;
+                    }
+                });
+
+                details.append(form);
+                return details;
             }
 
             async function removeExpiredLot(item, lot, button) {
@@ -861,6 +1009,8 @@
                             line.append(lotQuantity, received);
                             lotElement.append(line, lotState);
                             if (canManageStock) {
+                                const lotDateEditor = createLotDateEditor(item, lot);
+                                if (lotDateEditor) lotElement.append(lotDateEditor);
                                 const removeButton = document.createElement('button');
                                 removeButton.className = 'stock-remove-expired';
                                 removeButton.type = 'button';

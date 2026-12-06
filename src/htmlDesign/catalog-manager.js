@@ -1680,6 +1680,27 @@ if (isOrderCakesPage || isCurrentStockPage) {
             }
         });
 
+        document.addEventListener('cakes-stock:update-lot-date', async event => {
+            const { lotId, receivedAt, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can update stock lot dates.');
+                }
+                if (typeof lotId !== 'string' || !lotId || typeof receivedAt !== 'string') {
+                    throw new Error('Select a stock lot and a valid receiving date.');
+                }
+                const { error } = await supabase.rpc('update_cakes_current_stock_lot_received_at', {
+                    p_lot_id: lotId,
+                    p_received_at: receivedAt
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not update the stock lot receiving date.'));
+            }
+        });
+
         document.addEventListener('cakes-stock:remove-expired', async event => {
             const { lotId, resolve, reject } = event.detail ?? {};
             if (typeof resolve !== 'function' || typeof reject !== 'function') return;

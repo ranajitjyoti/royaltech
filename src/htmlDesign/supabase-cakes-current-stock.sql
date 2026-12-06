@@ -308,6 +308,81 @@ $$;
 revoke all on function public.set_cakes_current_stock(jsonb) from public, anon;
 grant execute on function public.set_cakes_current_stock(jsonb) to authenticated;
 
+create or replace function public.update_cakes_current_stock_lot_received_at(
+    p_lot_id uuid,
+    p_received_at timestamptz
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    stock_key text;
+    current_quantity numeric;
+    lot_quantity numeric;
+    total_lot_quantity numeric;
+begin
+    if p_lot_id is null or p_received_at is null then
+        raise exception 'Select a stock lot and a receiving date.';
+    end if;
+
+    if p_received_at > now()
+        or (p_received_at at time zone 'Asia/Kolkata')::date
+            < (now() at time zone 'Asia/Kolkata')::date - 3
+    then
+        raise exception 'The receiving date must be today or within the previous 3 days, and cannot be in the future.';
+    end if;
+
+    select product_key
+    into stock_key
+    from public.cakes_current_stock_lots
+    where lot_id = p_lot_id;
+
+    if not found then
+        raise exception 'This stock lot no longer exists. Refresh and try again.';
+    end if;
+
+    select quantity
+    into current_quantity
+    from public.cakes_current_stock
+    where product_key = stock_key
+    for update;
+
+    if not found then
+        raise exception 'The product for this stock lot no longer exists.';
+    end if;
+
+    select quantity
+    into lot_quantity
+    from public.cakes_current_stock_lots
+    where lot_id = p_lot_id
+      and product_key = stock_key
+    for update;
+
+    if not found then
+        raise exception 'This stock lot was already removed. Refresh and try again.';
+    end if;
+
+    select coalesce(sum(quantity), 0)
+    into total_lot_quantity
+    from public.cakes_current_stock_lots
+    where product_key = stock_key;
+
+    if total_lot_quantity <> current_quantity then
+        raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
+    end if;
+
+    update public.cakes_current_stock_lots
+    set received_at = p_received_at
+    where lot_id = p_lot_id
+      and product_key = stock_key;
+end;
+$$;
+
+revoke all on function public.update_cakes_current_stock_lot_received_at(uuid, timestamptz) from public, anon;
+grant execute on function public.update_cakes_current_stock_lot_received_at(uuid, timestamptz) to authenticated;
+
 create or replace function public.remove_expired_cakes_current_stock_lot(p_lot_id uuid)
 returns void
 language plpgsql
