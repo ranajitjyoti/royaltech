@@ -413,7 +413,7 @@
             border-radius: 6px;
             background: #fff;
         }
-        .stock-remove-expired {
+        .stock-remove-lot {
             margin-top: 8px;
             padding: 6px 10px;
             border: 0;
@@ -425,7 +425,7 @@
             font-weight: 700;
             cursor: pointer;
         }
-        .stock-remove-expired:disabled { opacity: 0.65; cursor: wait; }
+        .stock-remove-lot:disabled { opacity: 0.65; cursor: wait; }
         .stock-manage-form {
             display: flex;
             flex-direction: column;
@@ -755,8 +755,6 @@
                     lotElement.classList.toggle('age2', ageDetails.dayClass === 2);
                     lotElement.classList.toggle('expired', ageDetails.expired);
                     statusElement.textContent = label;
-                    const removeButton = lotElement.querySelector('.stock-remove-expired');
-                    if (removeButton) removeButton.hidden = !ageDetails.expired;
                     const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
                     if (ageDetails.expired) expiredProducts.add(productKey);
                     else freshProducts.add(productKey);
@@ -1025,20 +1023,20 @@
                 return details;
             }
 
-            async function removeExpiredLot(item, lot, button) {
-                if (!window.confirm(`Remove ${formatQuantity(lot.quantity)} expired item(s) from ${item.name} and subtract them from current stock?`)) {
+            async function removeLot(item, lot, button) {
+                if (!window.confirm(`Remove this lot of ${formatQuantity(lot.quantity)} from ${item.name} and subtract it from current stock? This cannot be undone.`)) {
                     return;
                 }
 
                 button.disabled = true;
                 status.classList.remove('error');
-                status.textContent = `Removing expired stock from ${item.name}…`;
+                status.textContent = `Removing this ${item.name} stock lot…`;
                 try {
-                    await requestStockAction('remove-expired', { lotId: lot.lot_id });
-                    await loadStock(`${formatQuantity(lot.quantity)} expired item(s) removed from ${item.name}.`);
+                    await requestStockAction('remove-lot', { lotId: lot.lot_id });
+                    await loadStock(`${formatQuantity(lot.quantity)} item(s) removed from ${item.name} stock.`);
                 } catch (error) {
                     status.classList.add('error');
-                    status.textContent = error instanceof Error ? error.message : `Could not remove expired stock from ${item.name}.`;
+                    status.textContent = error instanceof Error ? error.message : `Could not remove this stock lot from ${item.name}.`;
                 } finally {
                     if (button.isConnected) button.disabled = false;
                 }
@@ -1144,12 +1142,11 @@
                                 const lotDateEditor = createLotDateEditor(item, lot);
                                 if (lotDateEditor) lotElement.append(lotDateEditor);
                                 const removeButton = document.createElement('button');
-                                removeButton.className = 'stock-remove-expired';
+                                removeButton.className = 'stock-remove-lot';
                                 removeButton.type = 'button';
-                                removeButton.textContent = 'Remove item';
-                                removeButton.hidden = true;
-                                removeButton.setAttribute('aria-label', `Remove ${formatQuantity(lot.quantity)} expired items from ${item.name}`);
-                                removeButton.addEventListener('click', () => removeExpiredLot(item, lot, removeButton));
+                                removeButton.textContent = 'Remove lot';
+                                removeButton.setAttribute('aria-label', `Remove ${formatQuantity(lot.quantity)} from ${item.name} stock`);
+                                removeButton.addEventListener('click', () => removeLot(item, lot, removeButton));
                                 lotElement.append(removeButton);
                             }
                             lotsContainer.append(lotElement);

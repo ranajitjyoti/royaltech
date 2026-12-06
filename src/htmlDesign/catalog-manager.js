@@ -1745,20 +1745,23 @@ if (isOrderCakesPage || isCurrentStockPage) {
             }
         });
 
-        document.addEventListener('cakes-stock:remove-expired', async event => {
+        document.addEventListener('cakes-stock:remove-lot', async event => {
             const { lotId, resolve, reject } = event.detail ?? {};
             if (typeof resolve !== 'function' || typeof reject !== 'function') return;
             try {
                 if (!await hasStockAdminAccess()) {
-                    throw new Error('Only an authorized admin can remove expired stock.');
+                    throw new Error('Only an authorized admin can remove a stock lot.');
                 }
-                const { error } = await supabase.rpc('remove_expired_cakes_current_stock_lot', {
+                if (typeof lotId !== 'string' || !lotId) {
+                    throw new Error('Select a stock lot to remove.');
+                }
+                const { error } = await supabase.rpc('remove_cakes_current_stock_lot', {
                     p_lot_id: lotId
                 });
                 if (error) throw error;
                 resolve();
             } catch (error) {
-                reject(toStockError(error, 'Could not remove expired stock.'));
+                reject(toStockError(error, 'Could not remove the stock lot.'));
             }
         });
 
