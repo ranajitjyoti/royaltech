@@ -293,12 +293,18 @@
             color: #668271;
             font-size: 0.76rem;
         }
-        .stock-age-summary {
+        .stock-overview-grid {
             display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: 10px;
+            grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(280px, 1.4fr);
+            gap: 12px;
+            margin-top: 12px;
         }
+        .stock-age-summary { min-width: 0; }
         .stock-age-stat {
+            display: flex;
+            min-height: 120px;
+            flex-direction: column;
+            justify-content: center;
             padding: 10px;
             border-radius: 10px;
             background: #f0f7f3;
@@ -309,6 +315,63 @@
             font-size: 1.4rem;
         }
         .stock-age-stat span { color: #668271; font-size: 0.7rem; }
+        .stock-total-quantity, .stock-category-panel {
+            min-width: 0;
+            padding: 12px;
+            border-radius: 10px;
+            background: #f0f7f3;
+        }
+        .stock-total-quantity {
+            display: flex;
+            min-height: 120px;
+            flex-direction: column;
+            justify-content: center;
+            text-align: center;
+        }
+        .stock-total-quantity strong { font-size: 1.4rem; }
+        .stock-total-quantity span, .stock-total-quantity small { color: #668271; font-size: 0.7rem; }
+        .stock-category-panel h3 { margin: 0; font-size: 0.78rem; text-align: center; }
+        .stock-category-chart {
+            display: flex;
+            height: 128px;
+            align-items: stretch;
+            gap: 8px;
+            padding-top: 8px;
+        }
+        .stock-category-column {
+            display: flex;
+            min-width: 0;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 3px;
+        }
+        .stock-category-total { color: #1a3d2b; font-size: 0.66rem; font-weight: 700; }
+        .stock-category-track {
+            display: flex;
+            width: 100%;
+            height: 82px;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .stock-category-bar {
+            width: min(28px, 72%);
+            min-height: 4px;
+            border-radius: 5px 5px 0 0;
+            background: #2e8b57;
+        }
+        .stock-category-column:nth-child(2) .stock-category-bar { background: #d78a12; }
+        .stock-category-column:nth-child(3) .stock-category-bar { background: #5479bd; }
+        .stock-category-column:nth-child(4) .stock-category-bar { background: #8b6e9f; }
+        .stock-category-label {
+            width: 100%;
+            min-height: 26px;
+            color: #4a7c5e;
+            font-size: 0.62rem;
+            line-height: 1.2;
+            text-align: center;
+        }
         .stock-lots {
             display: grid;
             gap: 7px;
@@ -480,9 +543,12 @@
             .stock-quantity-value { min-width: 20px; font-size: 0.72rem; }
             .stock-save-quantity { padding: 6px 5px; font-size: 0.62rem; }
             .stock-age-overview { padding: 12px; }
-            .stock-age-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .stock-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .stock-category-panel { grid-column: 1 / -1; }
         }
         @media (max-width: 360px) {
+            .stock-overview-grid { grid-template-columns: 1fr; }
+            .stock-category-panel { grid-column: auto; }
             .stock-hero-inner { flex-direction: column; }
             .stock-grid { grid-template-columns: 1fr; }
             .stock-card-media { height: 190px; }
@@ -496,13 +562,13 @@
     <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
         <h1>Admin sign-in required</h1>
         <p>Sign in with an authorized admin account to access this page, then return here.</p>
-        <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>
+        <a href="./order-cakes.html?v=stock-category-summary-20261206" target="_blank" rel="noopener">Sign in on Order Cakes, then return here</a>
         <p id="stockPageAccessError" role="alert" hidden></p>
     </div>
     <header class="stock-hero">
         <div class="stock-hero-inner">
             <h1>Current Shop Stock</h1>
-            <a class="back-link" href="./order-cakes.html?v=expiry-3m-test-20261205">Back to Order Cakes</a>
+            <a class="back-link" href="./order-cakes.html?v=stock-category-summary-20261206">Back to Order Cakes</a>
         </div>
     </header>
 
@@ -516,18 +582,29 @@
         </div>
         <p class="stock-admin-help" id="stockAdminHelp" hidden>
             Updating or clearing stock requires an authorized admin sign-in.
-            <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>, then return here.
+            <a href="./order-cakes.html?v=stock-category-summary-20261206" target="_blank" rel="noopener">Sign in on Order Cakes</a>, then return here.
         </p>
-        <section class="stock-age-overview" aria-label="Total current stock value">
-            <h2>Total current stock value</h2>
-            <div class="stock-age-summary" id="stockAgeSummary"></div>
+        <section class="stock-age-overview" aria-label="Total current stock">
+            <h2>Total current stock</h2>
+            <div class="stock-overview-grid">
+                <div class="stock-age-summary" id="stockAgeSummary"></div>
+                <div class="stock-total-quantity">
+                    <strong id="stockAvailableQuantity">0</strong>
+                    <span>Total available quantity</span>
+                    <small>Including expired stock</small>
+                </div>
+                <div class="stock-category-panel">
+                    <h3>Stock quantity by category</h3>
+                    <div class="stock-category-chart" id="stockCategoryChart" role="img" aria-label="Stock quantity by category"></div>
+                </div>
+            </div>
             <p class="stock-age-note" id="stockValueNote" hidden>Items without a listed price are not included.</p>
         </section>
         <input class="stock-search" id="stockSearch" type="search" placeholder="Search current stock..." aria-label="Search current stock" autocomplete="off">
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=stock-lot-date-edit-20261206"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-category-summary-20261206"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const DAY_MS = 60 * 1000;
@@ -539,7 +616,10 @@
             const searchInput = document.getElementById('stockSearch');
             const stockGrid = document.getElementById('stockGrid');
             const stockAgeSummary = document.getElementById('stockAgeSummary');
+            const stockAvailableQuantity = document.getElementById('stockAvailableQuantity');
+            const stockCategoryChart = document.getElementById('stockCategoryChart');
             const stockValueNote = document.getElementById('stockValueNote');
+            const STOCK_CATEGORIES = ['Cakes', 'Pastries', 'Snacks', 'Other'];
             let stockItems = [];
             let stockLots = [];
             let canManageStock = false;
@@ -578,6 +658,18 @@
 
             function formatQuantity(value) {
                 return Number(value).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+            }
+
+            function getStockCategory(item) {
+                const category = String(item.category ?? '').trim().toLocaleLowerCase();
+                if (category === 'other') return 'Other';
+                const source = category && category !== 'products'
+                    ? category
+                    : String(item.name ?? '').toLocaleLowerCase();
+                if (/(pastr|croissant|danish|eclair|donut|doughnut|tart)/.test(source)) return 'Pastries';
+                if (/(snack|roll|chop|puff|bread|momo|cutlet|kebab|samosa|sandwich|burger)/.test(source)) return 'Snacks';
+                if (/(cake|muffin|brownie|mousse|sweet|dessert)/.test(source)) return 'Cakes';
+                return 'Other';
             }
 
             function toLocalDateValue(date) {
@@ -685,9 +777,16 @@
                 });
 
                 let totalValue = 0;
+                let totalAvailable = 0;
                 let hasUnpricedItems = false;
+                const quantitiesByCategory = new Map(STOCK_CATEGORIES.map(category => [category, 0]));
                 stockItems.forEach(item => {
                     const quantity = Number(item.quantity);
+                    if (Number.isFinite(quantity) && quantity > 0) {
+                        totalAvailable += quantity;
+                        const category = getStockCategory(item);
+                        quantitiesByCategory.set(category, quantitiesByCategory.get(category) + quantity);
+                    }
                     const price = item.price === null || item.price === undefined
                         ? null
                         : Number(item.price);
@@ -707,6 +806,38 @@
                 caption.textContent = 'Including expired stock';
                 stat.append(value, caption);
                 stockAgeSummary.append(stat);
+                stockAvailableQuantity.textContent = formatQuantity(totalAvailable);
+                const maximumCategoryQuantity = Math.max(0, ...quantitiesByCategory.values());
+                stockCategoryChart.replaceChildren();
+                stockCategoryChart.setAttribute(
+                    'aria-label',
+                    `Stock quantity by category: ${STOCK_CATEGORIES.map(category =>
+                        `${category} ${formatQuantity(quantitiesByCategory.get(category))}`
+                    ).join(', ')}. Includes expired stock.`
+                );
+                STOCK_CATEGORIES.forEach(category => {
+                    const categoryQuantity = quantitiesByCategory.get(category);
+                    const column = document.createElement('div');
+                    column.className = 'stock-category-column';
+                    const total = document.createElement('span');
+                    total.className = 'stock-category-total';
+                    total.textContent = formatQuantity(categoryQuantity);
+                    const track = document.createElement('div');
+                    track.className = 'stock-category-track';
+                    const bar = document.createElement('div');
+                    bar.className = 'stock-category-bar';
+                    const height = maximumCategoryQuantity
+                        ? Math.max(4, categoryQuantity / maximumCategoryQuantity * 100)
+                        : 0;
+                    bar.style.height = `${height}%`;
+                    bar.title = `${category}: ${formatQuantity(categoryQuantity)}`;
+                    track.append(bar);
+                    const label = document.createElement('span');
+                    label.className = 'stock-category-label';
+                    label.textContent = category;
+                    column.append(total, track, label);
+                    stockCategoryChart.append(column);
+                });
                 stockValueNote.hidden = !hasUnpricedItems;
             }
 
@@ -776,7 +907,8 @@
                                 name: item.name,
                                 price: item.price === null ? null : Number(item.price),
                                 imageUrl: item.image_url ?? '',
-                                quantity
+                                quantity,
+                                category: item.category ?? 'Other'
                             }
                         });
                         const confirmationMessage = quantity > originalQuantity

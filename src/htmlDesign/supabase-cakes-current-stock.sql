@@ -1,6 +1,7 @@
 create table if not exists public.cakes_current_stock (
     product_key text primary key,
     name text not null check (char_length(trim(name)) between 1 and 120),
+    category text not null default 'Other',
     price numeric(12, 2) check (price is null or price >= 0),
     quantity numeric(12, 3) not null check (quantity > 0),
     image_url text not null default '',
@@ -9,6 +10,41 @@ create table if not exists public.cakes_current_stock (
 
 alter table public.cakes_current_stock
     add column if not exists image_url text not null default '';
+
+alter table public.cakes_current_stock
+    add column if not exists category text not null default 'Other';
+
+do $$
+begin
+    if to_regclass('public.catalog_overrides') is not null
+        and exists (
+            select 1
+            from information_schema.columns
+            where table_schema = 'public'
+              and table_name = 'catalog_overrides'
+              and column_name = 'category'
+        )
+    then
+        execute $sql$
+            update public.cakes_current_stock as stock
+            set category = coalesce(nullif(trim(overrides.category), ''), 'Other')
+            from public.catalog_overrides as overrides
+            where overrides.product_key = stock.product_key
+              and stock.category = 'Other'
+        $sql$;
+    end if;
+end;
+$$;
+
+update public.cakes_current_stock
+set category = case
+    when lower(name) ~ '(box|bag|packaging|spoon|knife|tag|candle|spray|cone|carry)' then 'Other'
+    when lower(name) ~ '(pastry|croissant|danish|eclair|donut|doughnut|tart)' then 'Pastries'
+    when lower(name) ~ '(snack|roll|chop|puff|bread|momo|cutlet|kebab|samosa|sandwich|burger)' then 'Snacks'
+    when lower(name) ~ '(cake|muffin|brownie|mousse|sweet|dessert)' then 'Cakes'
+    else 'Other'
+end
+where category = 'Other';
 
 alter table public.cakes_current_stock
     drop constraint if exists cakes_current_stock_quantity_check;
@@ -123,6 +159,7 @@ declare
     item_quantity numeric;
     current_quantity numeric;
     lot_quantity numeric;
+    stock_category text;
 begin
     if p_items is null or jsonb_typeof(p_items) <> 'array' then
         raise exception 'Stock items must be provided as an array.';
@@ -143,16 +180,21 @@ begin
             or jsonb_typeof(stock_item -> 'quantity') <> 'number'
             or (stock_item -> 'price' is not null and jsonb_typeof(stock_item -> 'price') not in ('number', 'null'))
             or (stock_item -> 'imageUrl' is not null and jsonb_typeof(stock_item -> 'imageUrl') not in ('string', 'null'))
+            or (stock_item ? 'category' and (
+                jsonb_typeof(stock_item -> 'category') <> 'string'
+                or char_length(trim(stock_item ->> 'category')) > 120
+            ))
         then
-            raise exception 'A stock item has invalid name, price, image, or quantity.';
+            raise exception 'A stock item has invalid name, price, image, category, or quantity.';
         end if;
 
         item_quantity := (stock_item ->> 'quantity')::numeric;
         if item_quantity <= 0 then
             raise exception 'Stock quantities must be greater than zero.';
         end if;
+        stock_category := nullif(trim(stock_item ->> 'category'), '');
 
-        insert into public.cakes_current_stock (product_key, name, price, image_url, quantity)
+        insert into public.cakes_current_stock (product_key, name, price, image_url, category, quantity)
         values (
             stock_item ->> 'productKey',
             trim(stock_item ->> 'name'),
@@ -161,12 +203,14 @@ begin
                 else (stock_item ->> 'price')::numeric
             end,
             coalesce(stock_item ->> 'imageUrl', ''),
+            coalesce(stock_category, 'Other'),
             item_quantity
         )
         on conflict (product_key) do update
         set name = excluded.name,
             price = excluded.price,
             image_url = excluded.image_url,
+            category = coalesce(stock_category, public.cakes_current_stock.category),
             quantity = public.cakes_current_stock.quantity + excluded.quantity,
             updated_at = now();
 
@@ -205,6 +249,7 @@ declare
     stock_name text;
     stock_price numeric;
     stock_image text;
+    stock_category text;
     target_quantity numeric;
     current_quantity numeric;
     lot_quantity numeric;
@@ -230,8 +275,12 @@ begin
             or jsonb_typeof(stock_item -> 'quantity') <> 'number'
             or (stock_item -> 'price' is not null and jsonb_typeof(stock_item -> 'price') not in ('number', 'null'))
             or (stock_item -> 'imageUrl' is not null and jsonb_typeof(stock_item -> 'imageUrl') not in ('string', 'null'))
+            or (stock_item ? 'category' and (
+                jsonb_typeof(stock_item -> 'category') <> 'string'
+                or char_length(trim(stock_item ->> 'category')) > 120
+            ))
         then
-            raise exception 'A stock item has invalid name, price, image, or quantity.';
+            raise exception 'A stock item has invalid name, price, image, category, or quantity.';
         end if;
 
         stock_key := stock_item ->> 'productKey';
@@ -241,13 +290,14 @@ begin
             else (stock_item ->> 'price')::numeric
         end;
         stock_image := coalesce(stock_item ->> 'imageUrl', '');
+        stock_category := nullif(trim(stock_item ->> 'category'), '');
         target_quantity := (stock_item ->> 'quantity')::numeric;
         if target_quantity < 0 then
             raise exception 'Stock quantities cannot be negative.';
         end if;
 
-        insert into public.cakes_current_stock (product_key, name, price, image_url, quantity)
-        values (stock_key, stock_name, stock_price, stock_image, 0)
+        insert into public.cakes_current_stock (product_key, name, price, image_url, category, quantity)
+        values (stock_key, stock_name, stock_price, stock_image, coalesce(stock_category, 'Other'), 0)
         on conflict (product_key) do nothing;
 
         select quantity
@@ -299,6 +349,7 @@ begin
         set name = stock_name,
             price = stock_price,
             image_url = stock_image,
+            category = coalesce(stock_category, category),
             quantity = target_quantity
         where product_key = stock_key;
     end loop;

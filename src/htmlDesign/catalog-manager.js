@@ -1591,6 +1591,49 @@ if (isOrderCakesPage || isCurrentStockPage) {
         }
     });
 
+    if (isOrderCakesPage) {
+        supabase.auth.onAuthStateChange(() => {
+            window.setTimeout(() => {
+                document.dispatchEvent(new CustomEvent('cakes-stock:auth-changed'));
+            }, 0);
+        });
+
+        document.addEventListener('cakes-stock:sign-in', async event => {
+            const { email, password, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+                    throw new Error('Enter the authorized admin email and password.');
+                }
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: email.trim(),
+                    password
+                });
+                if (error) throw error;
+                const signedInEmail = data.user?.email?.toLocaleLowerCase();
+                if (!signedInEmail || !ADMIN_EMAILS.has(signedInEmail)) {
+                    await supabase.auth.signOut();
+                    throw new Error('This account is not authorized to manage stock.');
+                }
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not sign in to stock management.'));
+            }
+        });
+
+        document.addEventListener('cakes-stock:sign-out', async event => {
+            const { resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                const { error } = await supabase.auth.signOut();
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not sign out.'));
+            }
+        });
+    }
+
     document.addEventListener('cakes-stock:load', async event => {
         const { resolve, reject } = event.detail ?? {};
         if (typeof resolve !== 'function' || typeof reject !== 'function') return;
@@ -1601,7 +1644,7 @@ if (isOrderCakesPage || isCurrentStockPage) {
             const [stockResult, lotsResult] = await Promise.all([
                 supabase
                     .from('cakes_current_stock')
-                    .select('product_key, name, price, quantity, image_url, updated_at')
+                    .select('product_key, name, price, quantity, image_url, category, updated_at')
                     .order('updated_at', { ascending: false }),
                 supabase
                     .from('cakes_current_stock_lots')
@@ -1629,6 +1672,7 @@ if (isOrderCakesPage || isCurrentStockPage) {
                 || !Number.isFinite(item.quantity)
                 || item.quantity <= 0
                 || typeof item.imageUrl !== 'string'
+                || (item.category !== undefined && typeof item.category !== 'string')
             )) {
                 throw new Error('Select valid products and quantities before updating stock.');
             }

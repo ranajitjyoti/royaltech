@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Update Your Stock</title>
+    <title>Order Cakes | Darun Delights</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -17,34 +17,6 @@
             overflow-x: hidden;
             -webkit-text-size-adjust: 100%;
         }
-        body.stock-access-pending { overflow: hidden; }
-        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
-        .stock-page-access-gate { display: none; }
-        body.stock-access-pending > #stockPageAccessGate {
-            position: fixed;
-            inset: 0;
-            z-index: 10000;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            padding: 24px;
-            background: #f0f7f3;
-            color: #1a3d2b;
-            text-align: center;
-        }
-        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
-        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
-        .stock-page-access-gate a {
-            padding: 10px 16px;
-            border-radius: 8px;
-            background: #2e8b57;
-            color: #fff;
-            font-weight: 600;
-            text-decoration: none;
-        }
-        .stock-page-access-gate a:hover { background: #1e6b40; }
         .current-stock-button {
             position: fixed;
             top: max(14px, env(safe-area-inset-top));
@@ -162,6 +134,18 @@
             margin-bottom: 12px;
             line-height: 1.2;
         }
+        .hero-admin-login {
+            padding: 9px 16px;
+            border: 1px solid rgba(255,255,255,0.75);
+            border-radius: 999px;
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .hero-admin-login:hover { background: rgba(255,255,255,0.24); }
         .hero p {
             font-size: clamp(0.88rem, 2.2vw, 1.1rem);
             opacity: 0.88;
@@ -592,7 +576,37 @@
         .stock-update-status { margin-top: 6px; color: #4a7c5e; font-size: 0.75rem; }
         .stock-update-status.error { color: #b42318; }
         .stock-admin-help { margin-top: 6px; color: #668271; font-size: 0.72rem; }
-        .stock-admin-help a { color: #1e6b40; font-weight: 600; }
+        .stock-admin-login-toggle, .stock-admin-logout {
+            width: 100%; padding: 9px 10px; margin-top: 8px;
+            border: 1px solid #2e8b57; border-radius: 8px;
+            background: #fff; color: #1a3d2b;
+            font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+        }
+        .stock-admin-login-toggle:hover, .stock-admin-logout:hover { background: #e8f5ee; }
+        .stock-admin-login {
+            display: grid; gap: 8px; margin-top: 10px;
+        }
+        .stock-admin-login[hidden] { display: none; }
+        .stock-admin-login label {
+            display: grid; gap: 4px;
+            color: #4a7c5e; font-size: 0.74rem; font-weight: 600;
+        }
+        .stock-admin-login input {
+            width: 100%; min-height: 38px; padding: 8px 10px;
+            border: 1px solid #c8dacf; border-radius: 7px;
+            color: #1a3d2b; font: inherit; font-size: 0.84rem;
+        }
+        .stock-admin-login button[type="submit"] {
+            width: 100%; padding: 9px 10px;
+            border: 0; border-radius: 8px;
+            background: #2e8b57; color: #fff;
+            font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+        }
+        .stock-admin-login button:disabled, .stock-admin-login-toggle:disabled,
+        .stock-admin-logout:disabled { opacity: 0.6; cursor: wait; }
+        .stock-admin-login-status { min-height: 1em; color: #4a7c5e; font-size: 0.72rem; }
+        .stock-admin-login-status.error { color: #b42318; }
+        .stock-admin-session { margin-top: 8px; color: #4a7c5e; font-size: 0.72rem; }
         .drawer-total {
             display: flex; justify-content: space-between; align-items: center;
             margin-bottom: 14px;
@@ -951,15 +965,8 @@
         @media (max-width: 480px) { .search-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
-<body class="stock-access-pending">
-    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
-        <h1>Admin sign-in required</h1>
-        <p>Sign in with an authorized admin account to access this page, then return here.</p>
-        <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>
-        <p id="stockPageAccessError" role="alert" hidden></p>
-    </div>
-
-    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=expiry-3m-test-20261205" aria-label="Current stock">
+<body>
+    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=stock-category-summary-20261206" aria-label="Current stock">
         <span>Current stock</span>
         <span class="current-stock-alert" id="expiredStockAlert" hidden></span>
         <svg class="current-stock-snake" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true">
@@ -969,7 +976,8 @@
 
     <!-- Hero -->
     <section class="hero">
-        <h1>Update your stock</h1>
+        <h1>Order Cakes</h1>
+        <button class="hero-admin-login" id="openStockAdminLogin" type="button">Admin sign in</button>
     </section>
 
     <!-- Search Bar -->
@@ -1656,10 +1664,22 @@
             <button class="btn-update-stock" id="updateStockButton" type="button" disabled>Update current stock</button>
             <button class="btn-add-stock" id="addStockButton" type="button" disabled>Add new stock</button>
             <p class="stock-update-status" id="stockUpdateStatus" role="status" aria-live="polite"></p>
-            <p class="stock-admin-help" id="stockAdminHelp" hidden>
-                Stock updates require an authorized admin sign-in.
-                <a href="./cakes-management.html" target="_blank" rel="noopener">Sign in through Cakes Management</a>, then return here.
+            <p class="stock-admin-help" id="stockAdminHelp">
+                Admin sign-in is optional. Sign in here to enable stock-management actions.
             </p>
+            <button class="stock-admin-login-toggle" id="stockAdminLoginToggle" type="button">Admin sign in</button>
+            <form class="stock-admin-login" id="stockAdminLoginForm" hidden>
+                <label for="stockAdminEmail">Admin email
+                    <input id="stockAdminEmail" type="email" autocomplete="username" required>
+                </label>
+                <label for="stockAdminPassword">Password
+                    <input id="stockAdminPassword" type="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit">Sign in</button>
+                <p class="stock-admin-login-status" id="stockAdminLoginStatus" role="status" aria-live="polite"></p>
+            </form>
+            <p class="stock-admin-session" id="stockAdminSession" hidden>Signed in with an authorized admin account.</p>
+            <button class="stock-admin-logout" id="stockAdminLogout" type="button" hidden>Sign out</button>
         </div>
     </div>
 
@@ -1677,7 +1697,7 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <script type="module" src="./catalog-manager.js?v=stock-page-auth-20261205"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-category-summary-20261206"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
@@ -1741,6 +1761,14 @@
             const customItemForm = document.getElementById('customItemForm');
             const stockUpdateStatus = document.getElementById('stockUpdateStatus');
             const stockAdminHelp = document.getElementById('stockAdminHelp');
+            const stockAdminLoginToggle = document.getElementById('stockAdminLoginToggle');
+            const stockAdminLoginForm = document.getElementById('stockAdminLoginForm');
+            const stockAdminEmail = document.getElementById('stockAdminEmail');
+            const stockAdminPassword = document.getElementById('stockAdminPassword');
+            const stockAdminLoginStatus = document.getElementById('stockAdminLoginStatus');
+            const stockAdminSession = document.getElementById('stockAdminSession');
+            const stockAdminLogout = document.getElementById('stockAdminLogout');
+            const openStockAdminLogin = document.getElementById('openStockAdminLogin');
             const currentStockButton = document.getElementById('currentStockButton');
             const expiredStockAlert = document.getElementById('expiredStockAlert');
             const currentStockSnake = currentStockButton.querySelector('.current-stock-snake');
@@ -1750,6 +1778,7 @@
             let isAddingMoreItems = false;
             let customItemSequence = 0;
             let isPublishingStock = false;
+            let isStockAdmin = false;
             let currentStockLots = [];
             const STOCK_SHELF_LIFE_MS = 3 * 60 * 1000;
 
@@ -1822,6 +1851,11 @@
             }
 
             async function refreshExpiredStockNotice() {
+                if (!isStockAdmin) {
+                    currentStockLots = [];
+                    updateExpiredStockNotice();
+                    return;
+                }
                 try {
                     const stockData = await requestStockAction('load');
                     currentStockLots = stockData.lots ?? [];
@@ -1832,16 +1866,104 @@
                 }
             }
 
-            function refreshStockAdminHelp() {
-                requestStockAction('access').then(hasAccess => {
-                    stockAdminHelp.hidden = hasAccess;
-                }).catch(() => {
+            async function refreshStockAdminHelp() {
+                try {
+                    isStockAdmin = await requestStockAction('access');
+                    stockAdminHelp.hidden = isStockAdmin;
+                    stockAdminLoginToggle.hidden = isStockAdmin;
+                    openStockAdminLogin.textContent = isStockAdmin ? 'Admin sign out' : 'Admin sign in';
+                    stockAdminSession.hidden = !isStockAdmin;
+                    stockAdminLogout.hidden = !isStockAdmin;
+                    if (isStockAdmin) stockAdminLoginForm.hidden = true;
+                    stockAdminHelp.textContent = 'Admin sign-in is optional. Sign in here to enable stock-management actions.';
+                    syncDrawer();
+                    if (isStockAdmin) {
+                        refreshExpiredStockNotice();
+                    } else {
+                        currentStockLots = [];
+                        updateExpiredStockNotice();
+                    }
+                } catch (error) {
+                    isStockAdmin = false;
                     stockAdminHelp.hidden = false;
-                });
+                    stockAdminHelp.textContent = error instanceof Error
+                        ? `Could not verify admin sign-in: ${error.message}`
+                        : 'Could not verify admin sign-in.';
+                    stockAdminLoginToggle.hidden = false;
+                    openStockAdminLogin.textContent = 'Admin sign in';
+                    stockAdminSession.hidden = true;
+                    stockAdminLogout.hidden = true;
+                    syncDrawer();
+                }
             }
 
             refreshStockAdminHelp();
             window.addEventListener('focus', refreshStockAdminHelp);
+            document.addEventListener('cakes-stock:auth-changed', refreshStockAdminHelp);
+            openStockAdminLogin.addEventListener('click', async () => {
+                if (isStockAdmin) {
+                    openStockAdminLogin.disabled = true;
+                    try {
+                        await requestStockAction('sign-out');
+                        await refreshStockAdminHelp();
+                        stockUpdateStatus.textContent = 'Signed out of stock management.';
+                    } catch (error) {
+                        stockUpdateStatus.classList.add('error');
+                        stockUpdateStatus.textContent = error instanceof Error ? error.message : 'Could not sign out.';
+                    } finally {
+                        openStockAdminLogin.disabled = false;
+                    }
+                    return;
+                }
+                openDrawer();
+                stockAdminLoginForm.hidden = false;
+                stockAdminLoginStatus.textContent = '';
+                stockAdminLoginStatus.classList.remove('error');
+                stockAdminEmail.focus();
+            });
+            stockAdminLoginToggle.addEventListener('click', () => {
+                stockAdminLoginForm.hidden = false;
+                stockAdminLoginStatus.textContent = '';
+                stockAdminLoginStatus.classList.remove('error');
+                stockAdminEmail.focus();
+            });
+            stockAdminLoginForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const submitButton = stockAdminLoginForm.querySelector('button[type="submit"]');
+                stockAdminLoginForm.querySelectorAll('input, button').forEach(control => { control.disabled = true; });
+                stockAdminLoginStatus.classList.remove('error');
+                stockAdminLoginStatus.textContent = 'Signing in…';
+                try {
+                    await requestStockAction('sign-in', {
+                        email: stockAdminEmail.value.trim(),
+                        password: stockAdminPassword.value
+                    });
+                    stockAdminPassword.value = '';
+                    stockAdminLoginStatus.textContent = '';
+                    await refreshStockAdminHelp();
+                } catch (error) {
+                    stockAdminLoginStatus.classList.add('error');
+                    stockAdminLoginStatus.textContent = error instanceof Error ? error.message : 'Could not sign in.';
+                } finally {
+                    stockAdminLoginForm.querySelectorAll('input, button').forEach(control => { control.disabled = false; });
+                    if (submitButton) submitButton.disabled = false;
+                }
+            });
+            stockAdminLogout.addEventListener('click', async () => {
+                stockAdminLogout.disabled = true;
+                stockUpdateStatus.classList.remove('error');
+                stockUpdateStatus.textContent = 'Signing out…';
+                try {
+                    await requestStockAction('sign-out');
+                    await refreshStockAdminHelp();
+                    stockUpdateStatus.textContent = 'Signed out of stock management.';
+                } catch (error) {
+                    stockUpdateStatus.classList.add('error');
+                    stockUpdateStatus.textContent = error instanceof Error ? error.message : 'Could not sign out.';
+                } finally {
+                    stockAdminLogout.disabled = false;
+                }
+            });
 
             function parsePrice(value) {
                 const cleaned = String(value ?? '').replace(/[^\d.]/g, '');
@@ -1876,8 +1998,8 @@
                 const entries = Object.entries(cartData).filter(([, v]) => v.qty > 0);
                 checkoutButton.disabled = !entries.length || isAddingMoreItems;
                 addMoreItemsButton.disabled = !entries.length;
-                updateStockButton.disabled = !entries.length || isPublishingStock;
-                addStockButton.disabled = !entries.length || isPublishingStock;
+                updateStockButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
+                addStockButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 customItemDetails.hidden = !entries.length;
                 if (!entries.length) {
                     drawerItems.innerHTML = '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
@@ -1982,6 +2104,7 @@
                 let num       = card.querySelector('.qty-num');
                 const section = card.closest('.gallery-section');
                 const sectionTitle = section?.querySelector('.group-header h2')?.textContent.trim();
+                const stockCategory = sectionTitle || 'Other';
                 const isCelebrationCake = section?.dataset.catalogAdditions === 'eggless-cakes'
                     || section?.dataset.catalogAdditions === 'nonveg-cakes'
                     || sectionTitle === 'Celebration Cakes — Eggless'
@@ -2017,7 +2140,7 @@
                     setCount(count);
                     setDisplayCount(count);
                     cartData[name] = {
-                        name, qty: count, price, imgSrc, unit,
+                        name, qty: count, price, imgSrc, unit, category: stockCategory,
                         productKey: card.dataset.stockProductKey
                             || `order-cakes:${encodeURIComponent(name.trim().replace(/\s+/g, ' ').toLocaleLowerCase())}`
                     };
@@ -2031,7 +2154,7 @@
                     addBtn.style.display = 'none';
                     qty.classList.add('show');
                     cartData[name] = {
-                        name, qty: qtyStep, price, imgSrc, unit,
+                        name, qty: qtyStep, price, imgSrc, unit, category: stockCategory,
                         productKey: card.dataset.stockProductKey
                             || `order-cakes:${encodeURIComponent(name.trim().replace(/\s+/g, ' ').toLocaleLowerCase())}`
                     };
@@ -2089,7 +2212,8 @@
                         name: getItemName(key, item),
                         price: item.price,
                         imageUrl: item.imgSrc || '',
-                        quantity: item.qty
+                        quantity: item.qty,
+                        category: item.category || 'Other'
                     }));
                 if (!items.length || isPublishingStock) return;
 
@@ -2157,7 +2281,7 @@
                 do {
                     key = `custom-${++customItemSequence}`;
                 } while (Object.prototype.hasOwnProperty.call(cartData, key));
-                cartData[key] = { name, qty: quantity, price, imgSrc: '', unit: '', isCustom: true };
+                cartData[key] = { name, qty: quantity, price, imgSrc: '', unit: '', category: 'Other', isCustom: true };
                 customItemForm.reset();
                 document.getElementById('customItemQuantity').value = '1';
                 customItemDetails.open = false;
