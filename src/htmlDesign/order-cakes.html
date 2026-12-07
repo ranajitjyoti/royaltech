@@ -1941,6 +1941,7 @@
                     stockAdminPassword.value = '';
                     stockAdminLoginStatus.textContent = '';
                     await refreshStockAdminHelp();
+                    closeDrawer();
                 } catch (error) {
                     stockAdminLoginStatus.classList.add('error');
                     stockAdminLoginStatus.textContent = error instanceof Error ? error.message : 'Could not sign in.';
