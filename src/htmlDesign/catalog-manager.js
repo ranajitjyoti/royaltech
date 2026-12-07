@@ -410,6 +410,45 @@ async function fetchCatalog() {
     return Object.fromEntries(data.map(p => [p.product_key, { name: p.name, price: Number(p.price), available: p.available, imageUrl: p.image_url ?? '', category: p.category ?? '' }]));
 }
 
+async function fetchPublicCakeStockAvailability() {
+    const { data, error } = await supabase.rpc('get_public_cakes_available_stock');
+    if (error) throw error;
+    if (!Array.isArray(data) || data.some(item =>
+        !item
+        || typeof item.product_key !== 'string'
+        || typeof item.name !== 'string'
+    )) {
+        throw new Error('Current stock availability returned an invalid response.');
+    }
+
+    const keys = new Set();
+    data.forEach(item => {
+        keys.add(item.product_key);
+        keys.add(getCakesPageEquivalentStockKey(item.product_key));
+    });
+    return {
+        keys,
+        names: new Set(data.map(item => normalizeName(item.name)))
+    };
+}
+
+function getCakesPageEquivalentStockKey(productKey) {
+    if (productKey.startsWith('order-cakes:')) return `cakes:${productKey.slice('order-cakes:'.length)}`;
+    if (productKey.startsWith('new:order-cakes:')) return `new:cakes:${productKey.slice('new:order-cakes:'.length)}`;
+    return productKey;
+}
+
+function hasCurrentCakeStock(availability, name, productKey) {
+    if (!availability) return false;
+    const normalizedName = typeof name === 'string' ? normalizeName(name) : '';
+    const equivalentKey = typeof productKey === 'string'
+        ? getCakesPageEquivalentStockKey(productKey)
+        : '';
+    return availability.names.has(normalizedName)
+        || availability.keys.has(productKey)
+        || availability.keys.has(equivalentKey);
+}
+
 function updateCustomerOrderAvailability(acceptingOrders, message) {
     const root = document.documentElement;
     root.dataset.orderAvailability = acceptingOrders ? 'open' : 'closed';
@@ -467,6 +506,17 @@ async function applyCustomerCatalog() {
     const controlsShopAvailability = pageId === 'cakes';
     const root = document.documentElement;
     root.dataset.orderAvailability = controlsShopAvailability ? 'checking' : 'open';
+    const cakeStockStatus = document.getElementById('cakes-stock-availability-status');
+    const setCakeStockStatus = (state, message) => {
+        if (!cakeStockStatus) return;
+        cakeStockStatus.hidden = !message;
+        cakeStockStatus.textContent = message;
+        cakeStockStatus.setAttribute('role', state === 'unavailable' ? 'alert' : 'status');
+    };
+    if (controlsShopAvailability) {
+        root.dataset.stockAvailability = 'checking';
+        setCakeStockStatus('checking', 'Checking current stock availability…');
+    }
     const blockedControls = '.btn-add-cart, .qty-plus, .di-qty [data-action="plus"], .sr-add, .btn-checkout';
     const updateBlockedControls = () => {
         const blocked = root.dataset.orderAvailability !== 'open';
@@ -497,17 +547,31 @@ async function applyCustomerCatalog() {
             .then(promotion => ({ promotion }))
             .catch(error => ({ error }))
         : Promise.resolve({ promotion: null });
+    const stockAvailabilityPromise = controlsShopAvailability
+        ? fetchPublicCakeStockAvailability()
+            .then(availability => ({ availability }))
+            .catch(error => ({ error }))
+        : Promise.resolve({ availability: null });
     let catalog;
     let promotionResult;
+    let stockResult;
     try {
-        [catalog, promotionResult] = await Promise.all([fetchCatalog(), promotionResultPromise]);
+        [catalog, promotionResult, stockResult] = await Promise.all([
+            fetchCatalog(),
+            promotionResultPromise,
+            stockAvailabilityPromise
+        ]);
     } catch (error) {
         if (controlsShopAvailability) {
+            root.dataset.stockAvailability = 'unavailable';
+            setCakeStockStatus('unavailable', 'We couldn’t verify current stock availability. Please try again shortly.');
             updateCustomerOrderAvailability(false, 'We can’t confirm order availability right now. Please contact us on WhatsApp. ');
         }
         updateBlockedControls();
         throw error;
     }
+    const stockAvailability = stockResult.availability;
+    const stockAvailabilityError = stockResult.error;
     if (controlsShopAvailability) {
         updateCustomerOrderAvailability(catalog[SHOP_AVAILABILITY_KEY]?.available !== false);
     }
@@ -520,6 +584,7 @@ async function applyCustomerCatalog() {
         const card = cards[i];
         if (!card) return;
         if (pageId === 'order-cakes') card.dataset.stockProductKey = record.key;
+        card.dataset.catalogProductKey = record.key;
         if (override) {
             card.querySelector('h3').textContent = override.name;
             if (record.priceOnRequest && override.price === 0) {
@@ -528,15 +593,18 @@ async function applyCustomerCatalog() {
                 card.dataset.priceOnRequest = 'false';
                 card.querySelector('.cake-price').textContent = formatPrice(override.price);
             }
-            if (!override.available) {
-                card.style.setProperty('display', 'none', 'important');
-            } else {
-                card.style.removeProperty('display');
-            }
+        }
+        const displayName = override?.name ?? record.name;
+        const catalogAvailable = !override || Boolean(override.available);
+        const stockAvailable = !controlsShopAvailability
+            || hasCurrentCakeStock(stockAvailability, displayName, record.key);
+        card.dataset.catalogAvailable = String(catalogAvailable);
+        card.dataset.stockAvailable = String(stockAvailable);
+        if (!catalogAvailable || !stockAvailable) {
+            card.style.setProperty('display', 'none', 'important');
         } else {
             card.style.removeProperty('display');
         }
-        const displayName = override?.name ?? record.name;
         const imageSrc = override?.imageUrl || record.imageUrl;
         let image = card.querySelector('img');
         if (!image) {
@@ -559,7 +627,11 @@ async function applyCustomerCatalog() {
             const title = section.querySelector('.group-header h2')?.textContent.trim();
             if (!title) continue;
             const override = getSectionOverride(catalog, pageId, title);
-            if (override?.available === false) {
+            const hasAvailableProducts = [...section.querySelectorAll('.cake-card')].some(card =>
+                card.dataset.catalogAvailable !== 'false'
+                && card.dataset.stockAvailable === 'true'
+            );
+            if (override?.available === false || (controlsShopAvailability && !hasAvailableProducts)) {
                 section.style.setProperty('display', 'none', 'important');
             } else {
                 section.style.removeProperty('display');
@@ -570,23 +642,106 @@ async function applyCustomerCatalog() {
     applySectionVisibility();
 
     const newEntries = Object.entries(catalog).filter(([k, v]) =>
-        k.startsWith(`new:${pageId}:`) && v.available !== false
+        k.startsWith(`new:${pageId}:`)
+        && v.available !== false
     );
     if (newEntries.length) {
         const productGrids = new Map();
-        newEntries.forEach(([, product]) => {
+        newEntries.forEach(([key, product]) => {
             const category = normalizeProductCategory(product.category || '✦ New Products');
             if (!productGrids.has(category)) {
                 productGrids.set(category, findOrCreateProductSection(category));
             }
-            productGrids.get(category).appendChild(createCustomerProductCard(product, pageId));
+            const card = createCustomerProductCard(product, pageId);
+            const stockAvailable = !controlsShopAvailability
+                || hasCurrentCakeStock(stockAvailability, product.name, key);
+            card.dataset.catalogProductKey = key;
+            card.dataset.catalogAvailable = 'true';
+            card.dataset.stockAvailable = String(stockAvailable);
+            if (!stockAvailable) card.style.setProperty('display', 'none', 'important');
+            productGrids.get(category).appendChild(card);
         });
     }
 
+    function getVisibleCakeNames() {
+        return [...document.querySelectorAll('.cake-card')]
+            .filter(card =>
+                card.dataset.catalogAvailable !== 'false'
+                && card.dataset.stockAvailable === 'true'
+                && card.style.getPropertyValue('display') !== 'none'
+                && card.closest('.gallery-section')?.style.getPropertyValue('display') !== 'none'
+            )
+            .map(card => normalizeName(card.querySelector('h3')?.textContent ?? ''))
+            .filter(Boolean);
+    }
+
+    function notifyCakeStockAvailabilityChanged(names) {
+        document.dispatchEvent(new CustomEvent('cakes:stock-availability-updated', {
+            detail: { availableNames: names }
+        }));
+        document.dispatchEvent(new Event('catalog:products-updated'));
+    }
+
     if (pageId === 'cakes') {
+        if (stockAvailabilityError) {
+            console.error('Could not verify Cakes page stock availability:', stockAvailabilityError);
+            root.dataset.stockAvailability = 'unavailable';
+            setCakeStockStatus('unavailable', 'We couldn’t verify current stock availability. Please try again shortly.');
+            notifyCakeStockAvailabilityChanged([]);
+        } else {
+            applySectionVisibility();
+            root.dataset.stockAvailability = 'available';
+            const availableNames = getVisibleCakeNames();
+            setCakeStockStatus(
+                'available',
+                availableNames.length ? '' : 'No items are currently in stock.'
+            );
+            notifyCakeStockAvailabilityChanged(availableNames);
+        }
+
+        let refreshingStockAvailability = false;
+        const refreshCakeStockAvailability = async () => {
+            if (refreshingStockAvailability) return;
+            refreshingStockAvailability = true;
+            try {
+                const latestAvailability = await fetchPublicCakeStockAvailability();
+                document.querySelectorAll('.cake-card').forEach(card => {
+                    const stockAvailable = hasCurrentCakeStock(
+                        latestAvailability,
+                        card.querySelector('h3')?.textContent.trim(),
+                        card.dataset.catalogProductKey
+                    );
+                    card.dataset.stockAvailable = String(stockAvailable);
+                    if (!stockAvailable || card.dataset.catalogAvailable === 'false') {
+                        card.style.setProperty('display', 'none', 'important');
+                    } else {
+                        card.style.removeProperty('display');
+                    }
+                });
+                applySectionVisibility();
+                root.dataset.stockAvailability = 'available';
+                const latestAvailableNames = getVisibleCakeNames();
+                setCakeStockStatus(
+                    'available',
+                    latestAvailableNames.length ? '' : 'No items are currently in stock.'
+                );
+                notifyCakeStockAvailabilityChanged(latestAvailableNames);
+            } catch (error) {
+                console.error('Could not refresh Cakes page stock availability:', error);
+                root.dataset.stockAvailability = 'unavailable';
+                setCakeStockStatus('unavailable', 'We couldn’t verify current stock availability. Please try again shortly.');
+                notifyCakeStockAvailabilityChanged([]);
+            } finally {
+                refreshingStockAvailability = false;
+            }
+        };
+        window.setInterval(() => {
+            if (document.visibilityState === 'visible') refreshCakeStockAvailability();
+        }, 30000);
+        window.addEventListener('focus', refreshCakeStockAvailability);
+
         applyCakesPromotion(promotionResult.promotion);
         monitorCakesPromotion(promotionResult.promotion);
-        document.dispatchEvent(new Event('catalog:products-updated'));
         updateBlockedControls();
         applySectionVisibility();
     } else if (newEntries.length) {

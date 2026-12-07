@@ -647,4 +647,27 @@ create trigger cakes_current_stock_updated_at
     for each row
     execute function public.touch_cakes_current_stock_updated_at();
 
+-- Keep this in sync with Current Stock's 5-minute simulated day.
+create or replace function public.get_public_cakes_available_stock()
+returns table(product_key text, name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select stock.product_key, stock.name
+    from public.cakes_current_stock as stock
+    where stock.quantity > 0
+      and exists (
+          select 1
+          from public.cakes_current_stock_lots as lot
+          where lot.product_key = stock.product_key
+            and lot.quantity > 0
+            and lot.received_at > now() - interval '15 minutes'
+      );
+$$;
+
+revoke all on function public.get_public_cakes_available_stock() from public, anon, authenticated;
+grant execute on function public.get_public_cakes_available_stock() to anon, authenticated;
+
 notify pgrst, 'reload schema';

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-stock-availability="checking">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -183,6 +183,29 @@
 
         /* ── Gallery ── */
         .gallery-section { padding: clamp(36px, 6vw, 70px) 0; }
+        html[data-stock-availability="checking"] .gallery-section,
+        html[data-stock-availability="unavailable"] .gallery-section,
+        html[data-stock-availability="checking"] .search-results-wrap,
+        html[data-stock-availability="unavailable"] .search-results-wrap {
+            display: none !important;
+        }
+        .cakes-stock-availability-status {
+            width: min(1120px, calc(100% - 32px));
+            margin: 14px auto;
+            padding: 11px 16px;
+            border: 1px solid #cfe2d5;
+            border-radius: 10px;
+            background: #f7fbf8;
+            color: #355744;
+            font-size: 0.88rem;
+            text-align: center;
+        }
+        .cakes-stock-availability-status[role="alert"] {
+            border-color: #efc3bd;
+            background: #fff3f1;
+            color: #8d271d;
+        }
+        .cakes-stock-availability-status[hidden] { display: none !important; }
 
         .gallery-grid {
             display: grid;
@@ -787,6 +810,10 @@
             💬 WhatsApp Us
         </a>
     </section>
+
+    <p class="cakes-stock-availability-status" id="cakes-stock-availability-status" role="status" aria-live="polite">
+        Checking current stock availability…
+    </p>
 
     <!-- Search Bar -->
     <div class="search-bar-wrap">
@@ -1785,7 +1812,16 @@
                 }
                 searchClear.style.display = 'block';
                 const allCards = [...document.querySelectorAll('.cake-card')];
-                const matches = allCards.filter(c => !c.hidden && c.querySelector('h3').textContent.toLowerCase().includes(q));
+                const stockAvailabilityReady = document.documentElement.dataset.stockAvailability === 'available';
+                const matches = allCards.filter(c =>
+                    stockAvailabilityReady
+                    && !c.hidden
+                    && c.dataset.stockAvailable === 'true'
+                    && c.dataset.catalogAvailable !== 'false'
+                    && c.style.getPropertyValue('display') !== 'none'
+                    && c.closest('.gallery-section')?.style.getPropertyValue('display') !== 'none'
+                    && c.querySelector('h3').textContent.toLowerCase().includes(q)
+                );
                 searchResultsWrap.classList.add('open');
                 if (!matches.length) {
                     srLabel.textContent = '';
@@ -1844,6 +1880,30 @@
                 searchResultsWrap.classList.remove('open');
                 searchClear.style.display = 'none';
                 searchInput.focus();
+            });
+
+            document.addEventListener('cakes:stock-availability-updated', event => {
+                const availableNames = new Set(event.detail?.availableNames ?? []);
+                let cartChanged = false;
+                Object.keys(cartData).forEach(name => {
+                    const normalizedName = name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+                    if (availableNames.has(normalizedName)) return;
+                    delete cartData[name];
+                    cartChanged = true;
+                    document.querySelectorAll('.cake-card').forEach(card => {
+                        const cardName = card.querySelector('h3')?.textContent.trim();
+                        const cardNormalizedName = cardName?.replace(/\s+/g, ' ').toLocaleLowerCase();
+                        if (cardNormalizedName !== normalizedName) return;
+                        card.dataset.count = '0';
+                        card.querySelector('.qty-controls')?.classList.remove('show');
+                        const addButton = card.querySelector('.btn-add-cart');
+                        if (addButton) addButton.style.display = '';
+                        const quantity = card.querySelector('.qty-num');
+                        if (quantity) quantity.textContent = '1';
+                    });
+                });
+                if (cartChanged) syncDrawer();
+                if (searchInput.value.trim()) renderSearchResults(searchInput.value);
             });
         });
 
