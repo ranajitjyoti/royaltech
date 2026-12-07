@@ -664,6 +664,13 @@ as $$
           where lot.product_key = stock.product_key
             and lot.quantity > 0
             and lot.received_at > now() - interval '72 hours'
+      )
+      and not exists (
+          select 1
+          from public.cakes_current_stock_lots as lot
+          where lot.product_key = stock.product_key
+            and lot.quantity > 0
+            and lot.received_at <= now() - interval '72 hours'
       );
 $$;
 
