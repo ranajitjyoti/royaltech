@@ -264,13 +264,34 @@
             font-weight: 700;
         }
         .stock-card-quantity {
-            flex-shrink: 0;
+            position: relative;
+            z-index: 0;
+            display: grid;
+            flex: 0 0 44px;
+            width: 44px;
+            height: 44px;
+            place-items: center;
             margin: 0;
-            color: #4a7c5e;
+            border-radius: 50%;
+            background: #2e8b57;
+            color: #fff;
             font-size: 0.72rem;
-            font-weight: 600;
+            font-weight: 700;
             white-space: nowrap;
         }
+        .stock-card-quantity::before {
+            position: absolute;
+            z-index: -1;
+            inset: -4px;
+            border: 2px solid transparent;
+            border-top-color: #9bd7ad;
+            border-right-color: #9bd7ad;
+            border-radius: 50%;
+            content: '';
+            pointer-events: none;
+            animation: stockCountOrbit 2.4s linear infinite;
+        }
+        @keyframes stockCountOrbit { to { transform: rotate(360deg); } }
         .stock-card-updated {
             margin: auto 0 0;
             padding-top: 8px;
@@ -406,6 +427,42 @@
             cursor: pointer;
         }
         .stock-lot-edit[open] summary { margin-bottom: 8px; }
+        .stock-age-choice-dialog {
+            box-sizing: border-box;
+            width: min(440px, calc(100% - 32px));
+            padding: 22px;
+            border: 1px solid #d5e7db;
+            border-radius: 14px;
+            background: #fff;
+            color: #1a3d2b;
+            box-shadow: 0 18px 48px rgba(20, 61, 40, 0.24);
+        }
+        .stock-age-choice-dialog::backdrop { background: rgba(15, 35, 23, 0.55); }
+        .stock-age-choice-dialog h2 { margin: 0; font-size: 1.08rem; }
+        .stock-age-choice-dialog p { margin: 8px 0 0; color: #607466; font-size: 0.84rem; line-height: 1.5; }
+        .stock-age-choice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+        .stock-age-choice-actions button {
+            flex: 1 1 140px;
+            min-height: 42px;
+            padding: 8px 12px;
+            border: 1px solid #c8dacf;
+            border-radius: 8px;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .stock-age-choice-actions .stock-age-choice-new {
+            border-color: #1e6b40;
+            background: #2e8b57;
+            color: #fff;
+        }
+        .stock-age-choice-actions button:focus-visible {
+            outline: 3px solid #9bd7ad;
+            outline-offset: 2px;
+        }
         .stock-lot-edit .stock-manage-form {
             margin-top: 0;
             padding: 8px;
@@ -467,7 +524,7 @@
         }
         .stock-quantity-controls {
             display: flex;
-            align-items: center;
+            align-items: stretch;
             flex-wrap: nowrap;
             gap: 4px;
             width: 100%;
@@ -529,6 +586,17 @@
             .stock-main { width: 94%; }
             .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
             .stock-card-media { height: 180px; }
+            .stock-card-title-row {
+                min-height: 2.4em;
+                align-items: flex-start;
+            }
+            .stock-card-name {
+                display: -webkit-box;
+                overflow: hidden;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+                line-height: 1.2;
+            }
         }
         @media (max-width: 480px) {
             .stock-hero { padding: 22px 4%; }
@@ -538,10 +606,21 @@
             .stock-grid { gap: 12px; }
             .stock-card-media { height: 150px; }
             .stock-card-info { padding: 10px 12px 14px; }
-            .stock-qty-step { flex-basis: 26px; width: 26px; min-height: 32px; }
+            .stock-qty-step { flex-basis: 26px; width: 26px; min-height: 36px; }
             .stock-quantity-controls { gap: 3px; }
-            .stock-quantity-value { min-width: 20px; font-size: 0.72rem; }
-            .stock-save-quantity { padding: 6px 5px; font-size: 0.62rem; }
+            .stock-quantity-value {
+                flex: 0 1 auto;
+                min-width: max-content;
+                padding: 6px 4px;
+                font-size: 0.72rem;
+            }
+            .stock-save-quantity {
+                flex: 0 0 auto;
+                width: max-content;
+                padding: 6px 5px;
+                font-size: 0.62rem;
+                white-space: nowrap;
+            }
             .stock-age-overview { padding: 12px; }
             .stock-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
             .stock-category-panel { grid-column: 1 / -1; }
@@ -554,7 +633,10 @@
             .stock-card-media { height: 190px; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .stock-card-media.has-expired-stock::after, .stock-expiry-snake rect { animation: none; }
+            .stock-card-media.has-expired-stock::after,
+            .stock-expiry-snake rect,
+            .stock-card-quantity::before { animation: none; }
+            .stock-age-choice-actions button { transition: none; }
         }
     </style>
 </head>
@@ -622,6 +704,7 @@
             const STOCK_CATEGORIES = ['Cakes', 'Pastries', 'Snacks', 'Other'];
             let stockItems = [];
             let stockLots = [];
+            const temporarilyVisibleZeroStock = new Map();
             let canManageStock = false;
             let clearClickCount = 0;
 
@@ -839,6 +922,54 @@
                 stockValueNote.hidden = !hasUnpricedItems;
             }
 
+            function askStockAgeChoice(item) {
+                return new Promise(resolve => {
+                    const dialog = document.createElement('dialog');
+                    dialog.className = 'stock-age-choice-dialog';
+                    const title = document.createElement('h2');
+                    title.id = 'stock-age-choice-title';
+                    title.textContent = 'Is this old or new stock?';
+                    const description = document.createElement('p');
+                    description.id = 'stock-age-choice-description';
+                    description.textContent = `The count for ${item.name} is unchanged. Choose whether to keep its existing lot dates or mark it as newly received.`;
+                    dialog.setAttribute('aria-labelledby', title.id);
+                    dialog.setAttribute('aria-describedby', description.id);
+                    const actions = document.createElement('div');
+                    actions.className = 'stock-age-choice-actions';
+                    const oldStock = document.createElement('button');
+                    oldStock.type = 'button';
+                    oldStock.textContent = 'Old stock · Keep dates';
+                    const newStock = document.createElement('button');
+                    newStock.className = 'stock-age-choice-new';
+                    newStock.type = 'button';
+                    newStock.textContent = 'New stock · Today, 6:00 AM';
+                    const cancel = document.createElement('button');
+                    cancel.type = 'button';
+                    cancel.textContent = 'Cancel';
+                    actions.append(oldStock, newStock, cancel);
+                    dialog.append(title, description, actions);
+
+                    let completed = false;
+                    function finish(choice) {
+                        if (completed) return;
+                        completed = true;
+                        dialog.close();
+                        dialog.remove();
+                        resolve(choice);
+                    }
+
+                    oldStock.addEventListener('click', () => finish('old'));
+                    newStock.addEventListener('click', () => finish('new'));
+                    cancel.addEventListener('click', () => finish(null));
+                    dialog.addEventListener('cancel', event => {
+                        event.preventDefault();
+                        finish(null);
+                    });
+                    document.body.append(dialog);
+                    dialog.showModal();
+                });
+            }
+
             function createStockEditor(item) {
                 if (!canManageStock) return null;
 
@@ -846,8 +977,6 @@
                 form.className = 'stock-manage-form';
                 const originalQuantity = Number(item.quantity);
                 let quantity = originalQuantity;
-                const label = document.createElement('label');
-                label.textContent = 'Current showcase count';
                 const controls = document.createElement('div');
                 controls.className = 'stock-quantity-controls';
 
@@ -886,7 +1015,7 @@
                 increase.addEventListener('click', () => updateQuantity(1));
 
                 controls.append(decrease, quantityValue, increase, save);
-                form.append(label, controls);
+                form.append(controls);
                 form.addEventListener('submit', async event => {
                     event.preventDefault();
                     if (!Number.isFinite(quantity) || quantity < 0) {
@@ -895,26 +1024,43 @@
                         return;
                     }
 
+                    let stockAgeChoice = null;
+                    if (quantity === originalQuantity && quantity > 0) {
+                        stockAgeChoice = await askStockAgeChoice(item);
+                        if (!stockAgeChoice) {
+                            status.classList.remove('error');
+                            status.textContent = 'No stock changes were made.';
+                            return;
+                        }
+                    }
+
                     form.querySelectorAll('button').forEach(button => { button.disabled = true; });
                     status.classList.remove('error');
                     status.textContent = `Confirming ${item.name} count…`;
                     try {
-                        await requestStockAction('reconcile', {
-                            item: {
-                                productKey: item.product_key,
-                                name: item.name,
-                                price: item.price === null ? null : Number(item.price),
-                                imageUrl: item.image_url ?? '',
-                                quantity,
-                                category: item.category ?? 'Other'
-                            }
-                        });
-                        const confirmationMessage = quantity > originalQuantity
-                            ? 'New stock was added as a new lot.'
-                            : quantity < originalQuantity
-                                ? 'Reductions used FIFO.'
-                                : 'Existing stock ages were retained.';
-                        await loadStock(`${item.name} count confirmed. ${confirmationMessage}`);
+                        if (stockAgeChoice === 'new') {
+                            await requestStockAction('refresh-lot-dates', {
+                                productKey: item.product_key
+                            });
+                            await loadStock(`${item.name} marked as new stock. Lot date set to today at 6:00 AM.`);
+                        } else {
+                            await requestStockAction('reconcile', {
+                                item: {
+                                    productKey: item.product_key,
+                                    name: item.name,
+                                    price: item.price === null ? null : Number(item.price),
+                                    imageUrl: item.image_url ?? '',
+                                    quantity,
+                                    category: item.category ?? 'Other'
+                                }
+                            });
+                            const confirmationMessage = quantity > originalQuantity
+                                ? 'New stock was added as a new lot.'
+                                : quantity < originalQuantity
+                                    ? 'Reductions used FIFO.'
+                                    : 'Existing stock ages were retained.';
+                            await loadStock(`${item.name} count confirmed. ${confirmationMessage}`);
+                        }
                     } catch (error) {
                         status.classList.add('error');
                         status.textContent = error instanceof Error ? error.message : `Could not update ${item.name}.`;
@@ -1023,17 +1169,161 @@
                 return details;
             }
 
+            function createLotAddEditor(item) {
+                if (!canManageStock) return null;
+
+                const details = document.createElement('details');
+                details.className = 'stock-lot-edit';
+                const summary = document.createElement('summary');
+                summary.textContent = 'Add lot';
+                details.append(summary);
+                details.addEventListener('toggle', () => {
+                    summary.textContent = details.open ? 'Cancel' : 'Add lot';
+                });
+
+                const form = document.createElement('form');
+                form.className = 'stock-manage-form';
+                let quantity = 1;
+                const quantityControls = document.createElement('div');
+                quantityControls.className = 'stock-quantity-controls';
+                const decrease = document.createElement('button');
+                decrease.className = 'stock-qty-step';
+                decrease.type = 'button';
+                decrease.textContent = '−';
+                decrease.setAttribute('aria-label', `Decrease new ${item.name} lot quantity`);
+                const quantityValue = document.createElement('output');
+                quantityValue.className = 'stock-quantity-value';
+                quantityValue.textContent = formatQuantity(quantity);
+                quantityValue.setAttribute('aria-label', `New ${item.name} lot quantity`);
+                quantityValue.setAttribute('aria-live', 'polite');
+                const increase = document.createElement('button');
+                increase.className = 'stock-qty-step';
+                increase.type = 'button';
+                increase.textContent = '+';
+                increase.setAttribute('aria-label', `Increase new ${item.name} lot quantity`);
+                function updateQuantity(delta) {
+                    quantity = Math.max(1, quantity + delta);
+                    quantityValue.textContent = formatQuantity(quantity);
+                    decrease.disabled = quantity <= 1;
+                }
+                decrease.disabled = true;
+                decrease.addEventListener('click', () => updateQuantity(-1));
+                increase.addEventListener('click', () => updateQuantity(1));
+                quantityControls.append(decrease, quantityValue, increase);
+
+                const dateFields = document.createElement('div');
+                dateFields.className = 'stock-receiving-fields';
+                const now = new Date();
+                const earliestDate = new Date(now);
+                earliestDate.setDate(earliestDate.getDate() - 3);
+                const dateInput = document.createElement('input');
+                dateInput.type = 'date';
+                dateInput.required = true;
+                dateInput.min = toLocalDateValue(earliestDate);
+                dateInput.max = toLocalDateValue(now);
+                dateInput.value = toLocalDateValue(now);
+                dateInput.setAttribute('aria-label', `Receiving date for new ${item.name} lot`);
+                const timeInput = document.createElement('input');
+                timeInput.type = 'time';
+                timeInput.required = true;
+                timeInput.value = toLocalTimeValue(now);
+                timeInput.setAttribute('aria-label', `Receiving time for new ${item.name} lot`);
+                dateInput.addEventListener('change', () => {
+                    timeInput.value = '06:00';
+                });
+
+                const dateLabel = document.createElement('label');
+                dateLabel.textContent = 'Receiving date';
+                dateLabel.append(dateInput);
+                const timeLabel = document.createElement('label');
+                timeLabel.textContent = 'Receiving time';
+                timeLabel.append(timeInput);
+                dateFields.append(dateLabel, timeLabel);
+
+                const note = document.createElement('p');
+                note.className = 'stock-receiving-note';
+                note.textContent = 'Quantity starts at 1; use − / + to adjust. Date and time default to now; changing the date resets time to 6:00 AM.';
+                const save = document.createElement('button');
+                save.className = 'stock-save-quantity';
+                save.type = 'submit';
+                save.textContent = 'Add lot';
+                form.append(quantityControls, dateFields, note, save);
+
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    const now = new Date();
+                    const minimumDate = new Date(now);
+                    minimumDate.setDate(minimumDate.getDate() - 3);
+                    dateInput.min = toLocalDateValue(minimumDate);
+                    dateInput.max = toLocalDateValue(now);
+                    const selectedDate = new Date(`${dateInput.value}T${timeInput.value}`);
+                    if (!dateInput.value || !timeInput.value
+                        || dateInput.value < dateInput.min
+                        || dateInput.value > dateInput.max
+                        || Number.isNaN(selectedDate.getTime())
+                        || selectedDate > now) {
+                        status.classList.add('error');
+                        status.textContent = `Choose a valid receiving date and time for this ${item.name} lot (today or up to 3 days ago, not in the future).`;
+                        return;
+                    }
+
+                    decrease.disabled = true;
+                    increase.disabled = true;
+                    dateInput.disabled = true;
+                    timeInput.disabled = true;
+                    save.disabled = true;
+                    status.classList.remove('error');
+                    status.textContent = `Adding a new ${item.name} stock lot…`;
+                    try {
+                        await requestStockAction('add-lot', {
+                            productKey: item.product_key,
+                            quantity,
+                            receivedAt: selectedDate.toISOString()
+                        });
+                        await loadStock(`${formatQuantity(quantity)} item(s) added to ${item.name} as a new lot.`);
+                    } catch (error) {
+                        status.classList.add('error');
+                        status.textContent = error instanceof Error ? error.message : `Could not add a new ${item.name} lot.`;
+                    } finally {
+                        if (decrease.isConnected) decrease.disabled = quantity <= 1;
+                        if (increase.isConnected) increase.disabled = false;
+                        if (dateInput.isConnected) dateInput.disabled = false;
+                        if (timeInput.isConnected) timeInput.disabled = false;
+                        if (save.isConnected) save.disabled = false;
+                    }
+                });
+
+                details.append(form);
+                return details;
+            }
+
             async function removeLot(item, lot, button) {
                 if (!window.confirm(`Remove this lot of ${formatQuantity(lot.quantity)} from ${item.name} and subtract it from current stock? This cannot be undone.`)) {
                     return;
                 }
 
+                const removesLastStock = Number(lot.quantity) >= Number(item.quantity);
                 button.disabled = true;
                 status.classList.remove('error');
                 status.textContent = `Removing this ${item.name} stock lot…`;
                 try {
                     await requestStockAction('remove-lot', { lotId: lot.lot_id });
                     await loadStock(`${formatQuantity(lot.quantity)} item(s) removed from ${item.name} stock.`);
+                    const refreshedItem = stockItems.find(stockItem => stockItem.product_key === item.product_key);
+                    if (removesLastStock && refreshedItem && Number(refreshedItem.quantity) <= 0) {
+                        const existingTimeout = temporarilyVisibleZeroStock.get(item.product_key);
+                        if (existingTimeout) window.clearTimeout(existingTimeout);
+                        const timeout = window.setTimeout(() => {
+                            temporarilyVisibleZeroStock.delete(item.product_key);
+                            renderStock();
+                            if (!temporarilyVisibleZeroStock.size
+                                && !stockItems.some(stockItem => Number(stockItem.quantity) > 0)) {
+                                status.textContent = 'No current stock has been published yet.';
+                            }
+                        }, 5000);
+                        temporarilyVisibleZeroStock.set(item.product_key, timeout);
+                        renderStock();
+                    }
                 } catch (error) {
                     status.classList.add('error');
                     status.textContent = error instanceof Error ? error.message : `Could not remove this stock lot from ${item.name}.`;
@@ -1044,8 +1334,15 @@
 
             function renderStock() {
                 const query = searchInput.value.trim().toLocaleLowerCase();
-                const availableItems = stockItems.filter(item => Number(item.quantity) > 0);
-                const visibleItems = availableItems.filter(item => item.name.toLocaleLowerCase().includes(query));
+                const availableItems = stockItems.filter(item =>
+                    Number(item.quantity) > 0 || temporarilyVisibleZeroStock.has(item.product_key)
+                );
+                const visibleItems = availableItems
+                    .filter(item => item.name.toLocaleLowerCase().includes(query))
+                    .sort((first, second) =>
+                        first.name.localeCompare(second.name, 'en', { sensitivity: 'base' })
+                        || first.product_key.localeCompare(second.product_key)
+                    );
                 stockGrid.replaceChildren();
 
                 if (!visibleItems.length) {
@@ -1099,11 +1396,12 @@
                     const name = document.createElement('h2');
                     name.className = 'stock-card-name';
                     name.textContent = item.name;
+                    name.title = item.name;
                     const titleRow = document.createElement('div');
                     titleRow.className = 'stock-card-title-row';
                     const quantity = document.createElement('p');
                     quantity.className = 'stock-card-quantity';
-                    quantity.textContent = `${formatQuantity(item.quantity)} available`;
+                    quantity.textContent = formatQuantity(item.quantity);
                     titleRow.append(name, quantity);
                     const details = document.createElement('details');
                     details.className = 'stock-card-details';
@@ -1159,9 +1457,10 @@
                             : 'No available stock lots.';
                         lotsContainer.append(noLots);
                     }
+                    const addLotEditor = createLotAddEditor(item);
+                    if (addLotEditor) lotsContainer.append(addLotEditor);
                     detailContent.append(price, lotsContainer, updated);
                     const editor = createStockEditor(item);
-                    if (editor) detailContent.append(editor);
                     details.append(more, detailContent);
                     details.addEventListener('toggle', () => {
                         more.textContent = details.open ? 'Less' : 'More';
@@ -1171,7 +1470,9 @@
                         details.open = true;
                         details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                     });
-                    info.append(titleRow, details);
+                    info.append(titleRow);
+                    if (editor) info.append(editor);
+                    info.append(details);
                     card.append(info);
                     stockGrid.append(card);
                 });

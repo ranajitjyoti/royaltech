@@ -1724,6 +1724,50 @@ if (isOrderCakesPage || isCurrentStockPage) {
             }
         });
 
+        document.addEventListener('cakes-stock:refresh-lot-dates', async event => {
+            const { productKey, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can refresh stock lot dates.');
+                }
+                if (typeof productKey !== 'string' || !productKey) {
+                    throw new Error('Select a stock product to refresh its lot dates.');
+                }
+                const { error } = await supabase.rpc('mark_cakes_current_stock_as_new', {
+                    p_product_key: productKey
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not refresh the stock lot dates.'));
+            }
+        });
+
+        document.addEventListener('cakes-stock:add-lot', async event => {
+            const { productKey, quantity, receivedAt, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can add a stock lot.');
+                }
+                if (typeof productKey !== 'string' || !productKey
+                    || !Number.isFinite(quantity) || quantity <= 0
+                    || typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt))) {
+                    throw new Error('Select a product, a valid quantity, and a receiving date.');
+                }
+                const { error } = await supabase.rpc('add_cakes_current_stock_lot', {
+                    p_product_key: productKey,
+                    p_quantity: quantity,
+                    p_received_at: receivedAt
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not add the stock lot.'));
+            }
+        });
+
         document.addEventListener('cakes-stock:update-lot-date', async event => {
             const { lotId, receivedAt, resolve, reject } = event.detail ?? {};
             if (typeof resolve !== 'function' || typeof reject !== 'function') return;

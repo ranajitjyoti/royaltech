@@ -359,6 +359,133 @@ $$;
 revoke all on function public.set_cakes_current_stock(jsonb) from public, anon;
 grant execute on function public.set_cakes_current_stock(jsonb) to authenticated;
 
+create or replace function public.add_cakes_current_stock_lot(
+    p_product_key text,
+    p_quantity numeric,
+    p_received_at timestamptz
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    current_quantity numeric;
+    total_lot_quantity numeric;
+begin
+    if p_product_key is null or nullif(trim(p_product_key), '') is null
+        or p_quantity is null
+        or p_received_at is null
+    then
+        raise exception 'Select a product, quantity, and receiving date.';
+    end if;
+
+    if p_quantity <= 0
+        or p_quantity > 999999999.999
+        or p_quantity <> round(p_quantity, 3)
+    then
+        raise exception 'The lot quantity must be greater than zero and have no more than 3 decimal places.';
+    end if;
+
+    if p_received_at > now()
+        or (p_received_at at time zone 'Asia/Kolkata')::date
+            < (now() at time zone 'Asia/Kolkata')::date - 3
+    then
+        raise exception 'The receiving date must be today or within the previous 3 days, and cannot be in the future.';
+    end if;
+
+    select quantity
+    into current_quantity
+    from public.cakes_current_stock
+    where product_key = p_product_key
+    for update;
+
+    if not found then
+        raise exception 'The selected stock product no longer exists. Refresh and try again.';
+    end if;
+
+    select coalesce(sum(quantity), 0)
+    into total_lot_quantity
+    from public.cakes_current_stock_lots
+    where product_key = p_product_key;
+
+    if total_lot_quantity <> current_quantity then
+        raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
+    end if;
+
+    if current_quantity + p_quantity > 999999999.999 then
+        raise exception 'The resulting stock quantity is too large.';
+    end if;
+
+    update public.cakes_current_stock
+    set quantity = current_quantity + p_quantity
+    where product_key = p_product_key;
+
+    insert into public.cakes_current_stock_lots (product_key, quantity, received_at)
+    values (p_product_key, p_quantity, p_received_at);
+end;
+$$;
+
+revoke all on function public.add_cakes_current_stock_lot(text, numeric, timestamptz) from public, anon;
+grant execute on function public.add_cakes_current_stock_lot(text, numeric, timestamptz) to authenticated;
+
+create or replace function public.mark_cakes_current_stock_as_new(p_product_key text)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    current_quantity numeric;
+    total_lot_quantity numeric;
+    new_received_at timestamptz;
+begin
+    if p_product_key is null or nullif(trim(p_product_key), '') is null then
+        raise exception 'Select a stock product to mark as new.';
+    end if;
+
+    select quantity
+    into current_quantity
+    from public.cakes_current_stock
+    where product_key = p_product_key
+    for update;
+
+    if not found then
+        raise exception 'The selected stock product no longer exists. Refresh and try again.';
+    end if;
+
+    if current_quantity <= 0 then
+        raise exception 'There is no available stock to mark as new.';
+    end if;
+
+    select coalesce(sum(quantity), 0)
+    into total_lot_quantity
+    from public.cakes_current_stock_lots
+    where product_key = p_product_key;
+
+    if total_lot_quantity <> current_quantity then
+        raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
+    end if;
+
+    new_received_at := (
+        (now() at time zone 'Asia/Kolkata')::date + time '06:00'
+    ) at time zone 'Asia/Kolkata';
+
+    delete from public.cakes_current_stock_lots
+    where product_key = p_product_key;
+
+    insert into public.cakes_current_stock_lots (product_key, quantity, received_at)
+    values (p_product_key, current_quantity, new_received_at);
+
+    update public.cakes_current_stock
+    set quantity = current_quantity
+    where product_key = p_product_key;
+end;
+$$;
+
+revoke all on function public.mark_cakes_current_stock_as_new(text) from public, anon;
+grant execute on function public.mark_cakes_current_stock_as_new(text) to authenticated;
+
 create or replace function public.update_cakes_current_stock_lot_received_at(
     p_lot_id uuid,
     p_received_at timestamptz
