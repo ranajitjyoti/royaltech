@@ -1783,7 +1783,7 @@
             let isPublishingStock = false;
             let isStockAdmin = false;
             let currentStockLots = [];
-            const STOCK_DAY_MS = 5 * 60 * 1000;
+            const STOCK_DAY_MS = 24 * 60 * 60 * 1000;
             const STOCK_SHELF_LIFE_MS = 3 * STOCK_DAY_MS;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
