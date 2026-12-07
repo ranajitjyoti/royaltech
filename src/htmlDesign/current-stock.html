@@ -125,9 +125,10 @@
         .stock-admin-help { margin: -8px 0 18px; color: #668271; font-size: 0.78rem; }
         .stock-admin-help a { color: #1e6b40; font-weight: 600; }
         .stock-search {
+            display: block;
             width: 100%;
             max-width: 600px;
-            margin: 0 auto 24px;
+            margin: 0 auto 14px;
             padding: 12px 18px;
             border: 1px solid #d5e7db;
             border-radius: 999px;
@@ -136,6 +137,74 @@
             font: inherit;
             font-size: 0.9rem;
             outline-color: #2e8b57;
+        }
+        .stock-age-filter-bar {
+            display: grid;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .stock-age-filter-heading {
+            color: #355744;
+            font-size: 0.76rem;
+            font-weight: 700;
+        }
+        .stock-age-filter-options {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 2px 2px 6px;
+            scrollbar-width: thin;
+        }
+        .stock-age-filter-button {
+            --filter-color: #829287;
+            display: inline-flex;
+            min-height: 40px;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            border: 1px solid #d5e2d9;
+            border-radius: 999px;
+            background: #fff;
+            color: #355744;
+            font: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+        }
+        .stock-age-filter-button[data-age-filter="day1"] { --filter-color: #2e8b57; }
+        .stock-age-filter-button[data-age-filter="day2"] { --filter-color: #d6bd18; }
+        .stock-age-filter-button[data-age-filter="day3"] { --filter-color: #f4a261; }
+        .stock-age-filter-button[data-age-filter="expired"] { --filter-color: #b42318; }
+        .stock-age-filter-button:hover,
+        .stock-age-filter-button[aria-pressed="true"] {
+            border-color: var(--filter-color);
+            background: #f5faf6;
+            box-shadow: inset 0 0 0 1px var(--filter-color);
+        }
+        .stock-age-filter-button:focus-visible {
+            outline: 3px solid rgba(46, 139, 87, 0.28);
+            outline-offset: 2px;
+        }
+        .stock-age-filter-dot {
+            width: 9px;
+            height: 9px;
+            flex: 0 0 9px;
+            border-radius: 50%;
+            background: var(--filter-color);
+        }
+        .stock-age-filter-count {
+            min-width: 22px;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: #e8f5ee;
+            background: color-mix(in srgb, var(--filter-color) 12%, white);
+            color: #1a3d2b;
+            font-size: 0.68rem;
+            font-variant-numeric: tabular-nums;
+            text-align: center;
         }
         .stock-grid {
             display: grid;
@@ -496,6 +565,33 @@
             text-align: right;
             white-space: nowrap;
         }
+        .stock-analytics-share {
+            display: grid;
+            justify-items: start;
+            gap: 7px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e1ece4;
+        }
+        .stock-analytics-share button {
+            display: inline-flex;
+            min-height: 44px;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 15px;
+            border: 0;
+            border-radius: 9px;
+            background: #167a46;
+            color: #fff;
+            font: inherit;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.18s ease, transform 0.18s ease;
+        }
+        .stock-analytics-share button:hover { background: #105f36; transform: translateY(-1px); }
+        .stock-analytics-share button:disabled { opacity: 0.55; cursor: wait; transform: none; }
+        .stock-analytics-share-status { margin: 0; color: #668271; font-size: 0.72rem; }
         .stock-lots {
             display: grid;
             gap: 7px;
@@ -842,11 +938,46 @@
                             </div>
                         </div>
                     </div>
+                    <div class="stock-analytics-share">
+                        <button id="shareStockReport" type="button" disabled>
+                            <span aria-hidden="true">↗</span>
+                            Send stock report to WhatsApp
+                        </button>
+                        <button id="shareStockSnapshot" type="button" disabled>
+                            <span aria-hidden="true">◉</span>
+                            Share stock chart image
+                        </button>
+                        <p class="stock-analytics-share-status" id="stockReportShareStatus" role="status" aria-live="polite" hidden></p>
+                    </div>
                 </details>
             </div>
             <p class="stock-age-note" id="stockValueNote" hidden>Items without a listed price are not included.</p>
         </section>
         <input class="stock-search" id="stockSearch" type="search" placeholder="Search current stock..." aria-label="Search current stock" autocomplete="off">
+        <div class="stock-age-filter-bar">
+            <span class="stock-age-filter-heading">Filter items by age</span>
+            <div class="stock-age-filter-options" role="group" aria-label="Filter current stock by age and expiry">
+                <button class="stock-age-filter-button" type="button" data-age-filter="all" aria-pressed="true">
+                    All <span class="stock-age-filter-count" data-age-filter-count="all">0</span>
+                </button>
+                <button class="stock-age-filter-button" type="button" data-age-filter="day1" aria-pressed="false">
+                    <span class="stock-age-filter-dot" aria-hidden="true"></span>
+                    Day 1 <span class="stock-age-filter-count" data-age-filter-count="day1">0</span>
+                </button>
+                <button class="stock-age-filter-button" type="button" data-age-filter="day2" aria-pressed="false">
+                    <span class="stock-age-filter-dot" aria-hidden="true"></span>
+                    Day 2 <span class="stock-age-filter-count" data-age-filter-count="day2">0</span>
+                </button>
+                <button class="stock-age-filter-button" type="button" data-age-filter="day3" aria-pressed="false">
+                    <span class="stock-age-filter-dot" aria-hidden="true"></span>
+                    Day 3 <span class="stock-age-filter-count" data-age-filter-count="day3">0</span>
+                </button>
+                <button class="stock-age-filter-button" type="button" data-age-filter="expired" aria-pressed="false">
+                    <span class="stock-age-filter-dot" aria-hidden="true"></span>
+                    Expired <span class="stock-age-filter-count" data-age-filter-count="expired">0</span>
+                </button>
+            </div>
+        </div>
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
@@ -868,8 +999,33 @@
             const stockAgeLegend = document.getElementById('stockAgeLegend');
             const stockValueNote = document.getElementById('stockValueNote');
             const STOCK_CATEGORIES = ['Cakes', 'Pastries', 'Snacks', 'Other'];
+            const STOCK_AGE_FILTERS = [
+                { id: 'all', label: 'All' },
+                { id: 'day1', label: 'Day 1' },
+                { id: 'day2', label: 'Day 2' },
+                { id: 'day3', label: 'Day 3' },
+                { id: 'expired', label: 'Expired' }
+            ];
+            const STOCK_AGE_BUCKETS = [
+                { id: 'day1', label: 'Day 1', emoji: '🟢', color: '#2e8b57' },
+                { id: 'day2', label: 'Day 2', emoji: '🟡', color: '#d6bd18' },
+                { id: 'day3', label: 'Day 3', emoji: '🟠', color: '#f4a261' },
+                { id: 'expired', label: 'Expired', emoji: '🔴', color: '#b42318' }
+            ];
+            const UNKNOWN_AGE_BUCKET = {
+                id: 'unknown',
+                label: 'Age unavailable',
+                emoji: '⚪',
+                color: '#87968b'
+            };
+            const stockAgeFilterButtons = [...document.querySelectorAll('[data-age-filter]')];
+            const shareStockReportButton = document.getElementById('shareStockReport');
+            const shareStockSnapshotButton = document.getElementById('shareStockSnapshot');
+            const stockReportShareStatus = document.getElementById('stockReportShareStatus');
+            const WHATSAPP_REPORT_NUMBER = '918420290133';
             let stockItems = [];
             let stockLots = [];
+            let selectedAgeFilter = 'all';
             const temporarilyVisibleZeroStock = new Map();
             let canManageStock = false;
             let clearClickCount = 0;
@@ -976,13 +1132,38 @@
                 };
             }
 
-            function updateAgeDistribution(totalAvailable, now) {
-                const buckets = [
-                    { label: 'Day 1', color: '#2e8b57', quantity: 0 },
-                    { label: 'Day 2', color: '#d6bd18', quantity: 0 },
-                    { label: 'Day 3', color: '#f4a261', quantity: 0 },
-                    { label: 'Expired', color: '#b42318', quantity: 0 }
-                ];
+            function getStockAgeTier(ageDetails) {
+                if (ageDetails.expired) return 3;
+                if (ageDetails.ageMs > 2 * DAY_MS) return 2;
+                if (ageDetails.ageMs > DAY_MS) return 1;
+                return 0;
+            }
+
+            function getStockAgeGroups(now) {
+                const ageTierByProduct = new Map();
+                stockLots.forEach(lot => {
+                    const quantity = Number(lot.quantity);
+                    if (!Number.isFinite(quantity) || quantity <= 0) return;
+                    const ageDetails = getStockItemAgeDetails(lot.received_at, now);
+                    if (!ageDetails) return;
+
+                    ageTierByProduct.set(
+                        lot.product_key,
+                        Math.max(ageTierByProduct.get(lot.product_key) ?? 0, getStockAgeTier(ageDetails))
+                    );
+                });
+
+                const ageGroups = new Map();
+                stockItems.forEach(item => {
+                    const ageTier = ageTierByProduct.get(item.product_key) ?? 0;
+                    const ageGroup = ['day1', 'day2', 'day3', 'expired'][ageTier];
+                    ageGroups.set(item.product_key, ageGroup);
+                });
+                return ageGroups;
+            }
+
+            function getStockAgeDistribution(totalAvailable, now) {
+                const buckets = STOCK_AGE_BUCKETS.map(bucket => ({ ...bucket, quantity: 0 }));
                 let lotQuantity = 0;
                 let unknownAgeQuantity = 0;
 
@@ -996,24 +1177,33 @@
                         unknownAgeQuantity += quantity;
                         return;
                     }
-                    const bucketIndex = ageDetails.expired
-                        ? 3
-                        : ageDetails.ageMs > 2 * DAY_MS
-                            ? 2
-                            : ageDetails.ageMs > DAY_MS
-                                ? 1
-                                : 0;
+                    const bucketIndex = getStockAgeTier(ageDetails);
                     buckets[bucketIndex].quantity += quantity;
                 });
 
                 unknownAgeQuantity += Math.max(0, totalAvailable - lotQuantity);
                 if (unknownAgeQuantity > 0) {
-                    buckets.push({ label: 'Age unavailable', color: '#87968b', quantity: unknownAgeQuantity });
+                    buckets.push({ ...UNKNOWN_AGE_BUCKET, quantity: unknownAgeQuantity });
                 }
 
-                const chartTotal = buckets.reduce((total, bucket) => total + bucket.quantity, 0);
+                const totalQuantity = buckets.reduce((total, bucket) => total + bucket.quantity, 0);
+                const percentagesInTenths = buckets.map(bucket =>
+                    totalQuantity ? Math.round(bucket.quantity / totalQuantity * 1000) : 0
+                );
+                if (totalQuantity > 0) {
+                    const largestBucketIndex = buckets.reduce((largestIndex, bucket, index) =>
+                        bucket.quantity > buckets[largestIndex].quantity ? index : largestIndex, 0);
+                    percentagesInTenths[largestBucketIndex] +=
+                        1000 - percentagesInTenths.reduce((total, value) => total + value, 0);
+                }
+                return { buckets, totalQuantity, percentagesInTenths };
+            }
+
+            function updateAgeDistribution(totalAvailable, now) {
+                const { buckets, totalQuantity, percentagesInTenths } =
+                    getStockAgeDistribution(totalAvailable, now);
                 stockAgeLegend.replaceChildren();
-                if (chartTotal <= 0) {
+                if (totalQuantity <= 0) {
                     stockAgePie.style.background = '#e6ece8';
                     stockAgePie.setAttribute('aria-label', 'No available stock to chart by age.');
                     buckets.forEach(bucket => {
@@ -1032,18 +1222,12 @@
                     return;
                 }
 
-                const percentagesInTenths = buckets.map(bucket => Math.round(bucket.quantity / chartTotal * 1000));
-                const largestBucketIndex = buckets.reduce((largestIndex, bucket, index) =>
-                    bucket.quantity > buckets[largestIndex].quantity ? index : largestIndex, 0);
-                const percentageRoundingDifference = 1000 - percentagesInTenths.reduce((total, value) => total + value, 0);
-                percentagesInTenths[largestBucketIndex] += percentageRoundingDifference;
-
                 let cumulativePercentage = 0;
                 const pieSegments = buckets.map((bucket, index) => {
                     const start = cumulativePercentage;
                     cumulativePercentage = index === buckets.length - 1
                         ? 100
-                        : cumulativePercentage + bucket.quantity / chartTotal * 100;
+                        : cumulativePercentage + bucket.quantity / totalQuantity * 100;
                     return `${bucket.color} ${start}% ${cumulativePercentage}%`;
                 });
                 stockAgePie.style.background = `conic-gradient(${pieSegments.join(', ')})`;
@@ -1053,7 +1237,7 @@
                 ).join(', ');
                 stockAgePie.setAttribute(
                     'aria-label',
-                    `Available stock by age, totaling ${formatQuantity(chartTotal)} units. ${summary}.`
+                    `Available stock by age, totaling ${formatQuantity(totalQuantity)} units. ${summary}.`
                 );
 
                 buckets.forEach((bucket, index) => {
@@ -1073,19 +1257,276 @@
                 });
             }
 
-            function updateAgeIndicators() {
-                const expiredProducts = new Set();
-                const freshProducts = new Set();
-                const ageTierByProduct = new Map();
+            function buildStockWhatsappReport() {
+                const itemAgeBuckets = [...STOCK_AGE_BUCKETS, UNKNOWN_AGE_BUCKET];
+                const ageQuantitiesByProduct = new Map();
+                const lotQuantitiesByProduct = new Map();
                 const now = Date.now();
+
+                function addProductAgeQuantity(productKey, ageBucketId, quantity) {
+                    if (!ageQuantitiesByProduct.has(productKey)) {
+                        ageQuantitiesByProduct.set(productKey, Object.fromEntries(
+                            itemAgeBuckets.map(bucket => [bucket.id, 0])
+                        ));
+                    }
+                    ageQuantitiesByProduct.get(productKey)[ageBucketId] += quantity;
+                }
+
+                stockLots.forEach(lot => {
+                    const quantity = Number(lot.quantity);
+                    if (!Number.isFinite(quantity) || quantity <= 0) return;
+                    const ageDetails = getStockItemAgeDetails(lot.received_at, now);
+                    const ageBucketId = ageDetails
+                        ? STOCK_AGE_BUCKETS[getStockAgeTier(ageDetails)].id
+                        : UNKNOWN_AGE_BUCKET.id;
+                    lotQuantitiesByProduct.set(
+                        lot.product_key,
+                        (lotQuantitiesByProduct.get(lot.product_key) ?? 0) + quantity
+                    );
+                    addProductAgeQuantity(lot.product_key, ageBucketId, quantity);
+                });
+
+                const items = stockItems
+                    .filter(item => Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0)
+                    .sort((first, second) =>
+                        first.name.localeCompare(second.name, 'en', { sensitivity: 'base' })
+                        || first.product_key.localeCompare(second.product_key)
+                    );
+                const totalQuantity = items.reduce((total, item) => total + Number(item.quantity), 0);
+                const ageDistribution = getStockAgeDistribution(totalQuantity, now);
+                const totalLotQuantity = [...lotQuantitiesByProduct.values()].reduce((total, quantity) => total + quantity, 0);
+                const untrackedQuantity = Math.max(0, totalQuantity - totalLotQuantity);
+
+                let untrackedQuantityToAssign = untrackedQuantity;
+                items.forEach(item => {
+                    const productQuantity = Number(item.quantity);
+                    const itemLotQuantity = lotQuantitiesByProduct.get(item.product_key) ?? 0;
+                    const missingLotQuantity = Math.min(
+                        Math.max(0, productQuantity - itemLotQuantity),
+                        untrackedQuantityToAssign
+                    );
+                    if (missingLotQuantity > 0) {
+                        addProductAgeQuantity(item.product_key, 'unknown', missingLotQuantity);
+                        untrackedQuantityToAssign -= missingLotQuantity;
+                    }
+                });
+
+                let totalPricedValue = 0;
+                let hasUnpricedItems = false;
+                const itemLines = items.map((item, index) => {
+                    const quantity = Number(item.quantity);
+                    const price = item.price === null || item.price === undefined ? null : Number(item.price);
+                    const hasPrice = price !== null && Number.isFinite(price);
+                    if (!hasPrice) hasUnpricedItems = true;
+                    else totalPricedValue += quantity * price;
+
+                    const itemAgeQuantities = ageQuantitiesByProduct.get(item.product_key);
+                    const ageSummary = itemAgeQuantities
+                        ? itemAgeBuckets
+                            .filter(bucket => itemAgeQuantities[bucket.id] > 0)
+                            .map(bucket => `${bucket.label}: ${formatQuantity(itemAgeQuantities[bucket.id])}`)
+                            .join(', ')
+                        : `Age unavailable: ${formatQuantity(quantity)}`;
+                    const itemName = item.name.replace(/[\r\n]+/g, ' ').trim();
+                    const priceSummary = hasPrice
+                        ? `${formatPrice(price)} each; line total ${formatPrice(quantity * price)}`
+                        : 'Price not set';
+                    return `${index + 1}. ${itemName} — Qty ${formatQuantity(quantity)}; ${ageSummary}; ${priceSummary}`;
+                });
+
+                const ageSummaryLines = ageDistribution.totalQuantity > 0
+                    ? ageDistribution.buckets
+                        .filter(bucket => bucket.quantity > 0)
+                        .map(bucket => {
+                            const bucketIndex = ageDistribution.buckets.indexOf(bucket);
+                            const percentage = (ageDistribution.percentagesInTenths[bucketIndex] / 10).toFixed(1);
+                            return `${bucket.emoji} ${bucket.label}: ${formatQuantity(bucket.quantity)} (${percentage}%)`;
+                        })
+                    : ['No lot-age quantities recorded.'];
+                const stockSummary = items.length
+                    ? itemLines.join('\n')
+                    : 'No products currently have stock.';
+
+                return [
+                    `📦 CURRENT SHOP STOCK — ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`,
+                    `Items in stock: ${items.length}`,
+                    `Total quantity: ${formatQuantity(totalQuantity)} (includes expired stock)`,
+                    `Total value of priced stock: ${formatPrice(totalPricedValue)}${hasUnpricedItems ? ' (some item prices are not set)' : ''}`,
+                    '',
+                    '📊 AGE DISTRIBUTION — quantity and share',
+                    ...ageSummaryLines,
+                    '',
+                    'ITEM DETAILS',
+                    stockSummary
+                ].join('\n');
+            }
+
+            function createStockSnapshotBlob() {
+                const items = stockItems.filter(item =>
+                    Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0
+                );
+                const totalQuantity = items.reduce((total, item) => total + Number(item.quantity), 0);
+                const distribution = getStockAgeDistribution(totalQuantity, Date.now());
+                const canvas = document.createElement('canvas');
+                canvas.width = 1200;
+                canvas.height = 860;
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('Could not create the stock chart image.');
+
+                context.fillStyle = '#f3f7f4';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.fillStyle = '#ffffff';
+                context.fillRect(48, 48, 1104, 764);
+                context.fillStyle = '#173b29';
+                context.font = '700 42px Arial, sans-serif';
+                context.fillText('Current shop stock', 88, 122);
+                context.fillStyle = '#668271';
+                context.font = '22px Arial, sans-serif';
+                context.fillText(
+                    `Age distribution · ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`,
+                    88,
+                    164
+                );
+
+                const pricedStockValue = items.reduce((total, item) => {
+                    const price = item.price === null || item.price === undefined ? NaN : Number(item.price);
+                    return Number.isFinite(price) ? total + Number(item.quantity) * price : total;
+                }, 0);
+                const summaryCards = [
+                    { label: 'ITEMS IN STOCK', value: formatQuantity(items.length) },
+                    { label: 'TOTAL UNITS', value: formatQuantity(totalQuantity) },
+                    { label: 'PRICED STOCK VALUE', value: formatPrice(pricedStockValue) }
+                ];
+                summaryCards.forEach((card, index) => {
+                    const x = 88 + index * 342;
+                    context.fillStyle = '#f3f7f4';
+                    context.fillRect(x, 202, 314, 106);
+                    context.fillStyle = '#668271';
+                    context.font = '700 16px Arial, sans-serif';
+                    context.fillText(card.label, x + 20, 238);
+                    context.fillStyle = '#173b29';
+                    context.font = '700 29px Arial, sans-serif';
+                    context.fillText(card.value, x + 20, 282);
+                });
+
+                const centerX = 352;
+                const centerY = 548;
+                const radius = 206;
+                if (distribution.totalQuantity > 0) {
+                    let startAngle = -Math.PI / 2;
+                    distribution.buckets.forEach(bucket => {
+                        if (bucket.quantity <= 0) return;
+                        const endAngle = startAngle + bucket.quantity / distribution.totalQuantity * Math.PI * 2;
+                        context.beginPath();
+                        context.moveTo(centerX, centerY);
+                        context.arc(centerX, centerY, radius, startAngle, endAngle);
+                        context.closePath();
+                        context.fillStyle = bucket.color;
+                        context.fill();
+                        startAngle = endAngle;
+                    });
+                } else {
+                    context.beginPath();
+                    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                    context.fillStyle = '#e6ece8';
+                    context.fill();
+                }
+
+                context.fillStyle = '#173b29';
+                context.font = '700 21px Arial, sans-serif';
+                context.fillText('STOCK AGE BREAKDOWN', 650, 400);
+                context.fillStyle = '#668271';
+                context.font = '18px Arial, sans-serif';
+                context.fillText('Quantity and share of total stock', 650, 434);
+                distribution.buckets.forEach((bucket, index) => {
+                    const y = 492 + index * 58;
+                    const percentage = (distribution.percentagesInTenths[index] / 10).toFixed(1);
+                    context.fillStyle = bucket.color;
+                    context.beginPath();
+                    context.arc(666, y - 6, 9, 0, Math.PI * 2);
+                    context.fill();
+                    context.fillStyle = '#294637';
+                    context.font = '20px Arial, sans-serif';
+                    context.fillText(bucket.label, 690, y);
+                    context.textAlign = 'right';
+                    context.font = '700 20px Arial, sans-serif';
+                    context.fillText(`${formatQuantity(bucket.quantity)} · ${percentage}%`, 1086, y);
+                    context.textAlign = 'left';
+                });
+                context.fillStyle = '#668271';
+                context.font = '16px Arial, sans-serif';
+                context.fillText('Includes expired stock; age-unavailable units are shown separately.', 88, 790);
+
+                return new Promise((resolve, reject) => {
+                    canvas.toBlob(blob => {
+                        if (blob) resolve(blob);
+                        else reject(new Error('Could not export the stock chart image.'));
+                    }, 'image/png');
+                });
+            }
+
+            function downloadStockSnapshot(blob) {
+                const imageUrl = URL.createObjectURL(blob);
+                const downloadLink = document.createElement('a');
+                downloadLink.href = imageUrl;
+                downloadLink.download = `current-stock-${new Date().toISOString().slice(0, 10)}.png`;
+                downloadLink.click();
+                window.setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+            }
+
+            function updateStockAgeFilterCounts(ageGroups) {
+                const counts = { all: 0, day1: 0, day2: 0, day3: 0, expired: 0 };
+                stockItems.forEach(item => {
+                    if (Number(item.quantity) <= 0 && !temporarilyVisibleZeroStock.has(item.product_key)) return;
+                    counts.all += 1;
+                    const ageGroup = ageGroups.get(item.product_key) ?? 'day1';
+                    counts[ageGroup] += 1;
+                });
+
+                stockAgeFilterButtons.forEach(button => {
+                    const count = button.querySelector(`[data-age-filter-count="${button.dataset.ageFilter}"]`);
+                    if (count) count.textContent = formatQuantity(counts[button.dataset.ageFilter] ?? 0);
+                });
+            }
+
+            function updateStockAgeFilterVisibility() {
+                const cards = [...stockGrid.querySelectorAll('.stock-card')];
+                let visibleCardCount = 0;
+                cards.forEach(card => {
+                    const matches = selectedAgeFilter === 'all' || card.dataset.ageGroup === selectedAgeFilter;
+                    card.hidden = !matches;
+                    if (matches) visibleCardCount += 1;
+                });
+
+                let empty = stockGrid.querySelector('.stock-age-filter-empty');
+                if (!cards.length || visibleCardCount) {
+                    empty?.remove();
+                    return;
+                }
+
+                if (!empty) {
+                    empty = document.createElement('p');
+                    empty.className = 'stock-empty stock-age-filter-empty';
+                    stockGrid.append(empty);
+                }
+                const selectedFilter = STOCK_AGE_FILTERS.find(filter => filter.id === selectedAgeFilter);
+                const query = searchInput.value.trim();
+                empty.textContent = `No ${selectedFilter?.label.toLocaleLowerCase() ?? 'matching'} stock items${query ? ` match "${query}".` : '.'}`;
+            }
+
+            function updateAgeIndicators() {
+                const freshProducts = new Set();
+                const now = Date.now();
+                const ageGroups = getStockAgeGroups(now);
 
                 stockGrid.querySelectorAll('[data-lot-received-at]').forEach(lotElement => {
                     const quantity = Number(lotElement.dataset.lotQuantity);
                     const statusElement = lotElement.querySelector('.stock-lot-state');
+                    const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
                     const ageDetails = getStockItemAgeDetails(lotElement.dataset.lotReceivedAt, now);
                     if (!ageDetails || !Number.isFinite(quantity) || quantity <= 0) {
                         statusElement.textContent = 'Age unavailable';
-                        freshProducts.add(lotElement.closest('.stock-lots')?.dataset.productKey);
+                        freshProducts.add(productKey);
                         return;
                     }
                     let label;
@@ -1102,27 +1543,18 @@
                     lotElement.classList.toggle('age2', ageDetails.dayClass === 2);
                     lotElement.classList.toggle('expired', ageDetails.expired);
                     statusElement.textContent = label;
-                    const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
-                    const ageTier = ageDetails.expired
-                        ? 3
-                        : ageDetails.ageMs > 2 * DAY_MS
-                            ? 2
-                            : ageDetails.ageMs > DAY_MS
-                                ? 1
-                                : 0;
-                    ageTierByProduct.set(productKey, Math.max(ageTierByProduct.get(productKey) ?? 0, ageTier));
-                    if (ageDetails.expired) expiredProducts.add(productKey);
-                    else freshProducts.add(productKey);
+                    if (!ageDetails.expired) freshProducts.add(productKey);
                 });
 
                 stockGrid.querySelectorAll('.stock-card-media').forEach(media => {
                     const productKey = media.dataset.productKey;
-                    const hasExpiredStock = expiredProducts.has(productKey);
+                    const ageGroup = ageGroups.get(productKey) ?? 'day1';
+                    const hasExpiredStock = ageGroup === 'expired';
                     const stockCard = media.closest('.stock-card');
-                    const ageTier = ageTierByProduct.get(productKey) ?? 0;
-                    stockCard?.classList.toggle('stock-age-green', ageTier === 0);
-                    stockCard?.classList.toggle('stock-age-yellow', ageTier === 1);
-                    stockCard?.classList.toggle('stock-age-orange', ageTier === 2);
+                    if (stockCard) stockCard.dataset.ageGroup = ageGroup;
+                    stockCard?.classList.toggle('stock-age-green', ageGroup === 'day1');
+                    stockCard?.classList.toggle('stock-age-yellow', ageGroup === 'day2');
+                    stockCard?.classList.toggle('stock-age-orange', ageGroup === 'day3');
                     stockCard?.classList.toggle('has-expired-stock', hasExpiredStock);
                     const hasOnlyExpiredStock = hasExpiredStock && !freshProducts.has(productKey);
                     media.classList.toggle('has-expired-stock', hasOnlyExpiredStock);
@@ -1198,6 +1630,8 @@
                     stockCategoryChart.append(column);
                 });
                 stockValueNote.hidden = !hasUnpricedItems;
+                updateStockAgeFilterCounts(ageGroups);
+                updateStockAgeFilterVisibility();
             }
 
             function askStockAgeChoice(item) {
@@ -1756,12 +2190,16 @@
 
             async function loadStock(successMessage = '') {
                 refreshButton.disabled = true;
+                shareStockReportButton.disabled = true;
+                shareStockSnapshotButton.disabled = true;
                 status.classList.remove('error');
                 status.textContent = 'Loading current stock…';
                 try {
                     const stockData = await requestStockAction('load');
                     stockItems = stockData.items;
                     stockLots = stockData.lots;
+                    shareStockReportButton.disabled = false;
+                    shareStockSnapshotButton.disabled = false;
                     const availableItems = stockItems.filter(item => Number(item.quantity) > 0);
                     status.textContent = successMessage || (availableItems.length
                         ? `Showing ${availableItems.length} stock item${availableItems.length === 1 ? '' : 's'}. Last updated ${formatTimestamp(availableItems[0].updated_at)}.`
@@ -1770,6 +2208,7 @@
                 } catch (error) {
                     stockItems = [];
                     stockLots = [];
+                    shareStockSnapshotButton.disabled = true;
                     status.classList.add('error');
                     status.textContent = error instanceof Error ? error.message : 'Could not load current stock.';
                     stockGrid.replaceChildren();
@@ -1826,7 +2265,86 @@
 
             refreshButton.addEventListener('click', loadStock);
             clearButton.addEventListener('click', clearStock);
+            shareStockReportButton.addEventListener('click', () => {
+                const whatsappUrl = new URL(`https://wa.me/${WHATSAPP_REPORT_NUMBER}`);
+                whatsappUrl.searchParams.set('text', buildStockWhatsappReport());
+                const whatsappWindow = window.open(whatsappUrl.toString(), '_blank');
+                if (whatsappWindow) {
+                    whatsappWindow.opener = null;
+                    stockReportShareStatus.hidden = false;
+                    stockReportShareStatus.textContent = 'WhatsApp opened with a draft report. Review it and tap Send.';
+                } else {
+                    stockReportShareStatus.hidden = false;
+                    stockReportShareStatus.textContent = 'The WhatsApp window was blocked. Allow pop-ups and try again.';
+                }
+            });
+            shareStockSnapshotButton.addEventListener('click', async () => {
+                shareStockSnapshotButton.disabled = true;
+                let fallbackWindow = null;
+                try {
+                    const canShareFiles = typeof File === 'function'
+                        && typeof navigator.share === 'function'
+                        && typeof navigator.canShare === 'function'
+                        && navigator.canShare({
+                            files: [new File([], 'current-stock.png', { type: 'image/png' })]
+                        });
+                    if (!canShareFiles) fallbackWindow = window.open('about:blank', '_blank');
+
+                    const blob = await createStockSnapshotBlob();
+                    if (canShareFiles) {
+                        const image = new File([blob], 'current-stock.png', { type: 'image/png' });
+                        if (navigator.canShare({ files: [image] })) {
+                            await navigator.share({
+                                files: [image],
+                                title: 'Current shop stock',
+                                text: buildStockWhatsappReport()
+                            });
+                            stockReportShareStatus.textContent =
+                                'Stock snapshot shared. Choose WhatsApp and a recipient, then review and send.';
+                            stockReportShareStatus.hidden = false;
+                            return;
+                        }
+                    }
+
+                    downloadStockSnapshot(blob);
+                    const whatsappUrl = new URL(`https://wa.me/${WHATSAPP_REPORT_NUMBER}`);
+                    whatsappUrl.searchParams.set('text', buildStockWhatsappReport());
+                    const whatsappWindow = fallbackWindow || window.open(whatsappUrl.toString(), '_blank');
+                    if (whatsappWindow) {
+                        whatsappWindow.opener = null;
+                        whatsappWindow.location = whatsappUrl.toString();
+                        stockReportShareStatus.textContent =
+                            'The chart image was downloaded and WhatsApp opened with the text report. Attach the PNG before sending.';
+                    } else {
+                        stockReportShareStatus.textContent =
+                            'The chart image was downloaded, but WhatsApp was blocked. Open WhatsApp and attach the PNG manually.';
+                    }
+                    stockReportShareStatus.hidden = false;
+                } catch (error) {
+                    if (fallbackWindow && !fallbackWindow.closed) fallbackWindow.close();
+                    stockReportShareStatus.hidden = false;
+                    stockReportShareStatus.textContent = error instanceof Error && error.name === 'AbortError'
+                        ? 'Snapshot sharing cancelled.'
+                        : error instanceof Error
+                            ? `Could not share the stock snapshot: ${error.message}`
+                            : 'Could not share the stock snapshot.';
+                } finally {
+                    shareStockSnapshotButton.disabled = false;
+                }
+            });
             searchInput.addEventListener('input', renderStock);
+            stockAgeFilterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    selectedAgeFilter = button.dataset.ageFilter ?? 'all';
+                    stockAgeFilterButtons.forEach(filterButton =>
+                        filterButton.setAttribute(
+                            'aria-pressed',
+                            String(filterButton.dataset.ageFilter === selectedAgeFilter)
+                        )
+                    );
+                    updateStockAgeFilterVisibility();
+                });
+            });
             window.addEventListener('focus', () => {
                 checkAdminAccess();
                 loadStock();
