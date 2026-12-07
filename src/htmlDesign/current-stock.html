@@ -531,6 +531,24 @@
             color: #607466;
             font-size: 0.68rem;
         }
+        .stock-lot-add-form .stock-quantity-controls {
+            width: 100%;
+            max-width: 240px;
+            gap: 8px;
+        }
+        .stock-lot-add-form .stock-qty-step {
+            flex: 0 0 44px;
+            width: 44px;
+            min-height: 44px;
+            font-size: 1.15rem;
+        }
+        .stock-lot-add-form .stock-quantity-value {
+            flex: 0 0 56px;
+            min-width: 56px;
+            min-height: 44px;
+            padding: 8px;
+            font-size: 0.92rem;
+        }
         .stock-quantity-controls {
             display: flex;
             align-items: stretch;
@@ -595,6 +613,30 @@
             .stock-main { width: 94%; }
             .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
             .stock-card-media { height: 180px; }
+            .stock-lot-add-option > summary {
+                display: flex;
+                min-height: 42px;
+                align-items: center;
+                justify-content: space-between;
+                margin-top: 8px;
+                padding: 8px 10px;
+                border-top: 1px solid #d5e7db;
+                border-bottom: 1px solid #edf4ef;
+                border-radius: 6px;
+                background: #f7fbf8;
+                color: #1e6b40;
+                font-size: 0.78rem;
+                list-style: none;
+            }
+            .stock-lot-add-option > summary::-webkit-details-marker { display: none; }
+            .stock-lot-add-option > summary::after {
+                color: #2e8b57;
+                content: '›';
+                font-size: 1.2rem;
+                line-height: 1;
+                transition: transform 0.2s ease;
+            }
+            .stock-lot-add-option[open] > summary::after { transform: rotate(90deg); }
             .stock-card-title-row {
                 min-height: 2.4em;
                 align-items: flex-start;
@@ -650,6 +692,7 @@
                 border-color: #9bd7ad;
             }
             .stock-age-choice-actions button { transition: none; }
+            .stock-lot-add-option > summary::after { transition: none; }
         }
     </style>
 </head>
@@ -1186,7 +1229,7 @@
                 if (!canManageStock) return null;
 
                 const details = document.createElement('details');
-                details.className = 'stock-lot-edit';
+                details.className = 'stock-lot-edit stock-lot-add-option';
                 const summary = document.createElement('summary');
                 summary.textContent = 'Add lot';
                 details.append(summary);
@@ -1195,7 +1238,7 @@
                 });
 
                 const form = document.createElement('form');
-                form.className = 'stock-manage-form';
+                form.className = 'stock-manage-form stock-lot-add-form';
                 let quantity = 1;
                 const quantityControls = document.createElement('div');
                 quantityControls.className = 'stock-quantity-controls';
@@ -1253,14 +1296,11 @@
                 timeLabel.append(timeInput);
                 dateFields.append(dateLabel, timeLabel);
 
-                const note = document.createElement('p');
-                note.className = 'stock-receiving-note';
-                note.textContent = 'Quantity starts at 1; use − / + to adjust. Date and time default to now; changing the date resets time to 6:00 AM.';
                 const save = document.createElement('button');
                 save.className = 'stock-save-quantity';
                 save.type = 'submit';
                 save.textContent = 'Add lot';
-                form.append(quantityControls, dateFields, note, save);
+                form.append(quantityControls, dateFields, save);
 
                 form.addEventListener('submit', async event => {
                     event.preventDefault();
