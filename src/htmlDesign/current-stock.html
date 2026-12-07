@@ -266,10 +266,11 @@
         .stock-card-quantity {
             position: relative;
             z-index: 0;
+            isolation: isolate;
             display: grid;
-            flex: 0 0 44px;
-            width: 44px;
-            height: 44px;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
             place-items: center;
             margin: 0;
             border-radius: 50%;
@@ -281,17 +282,25 @@
         }
         .stock-card-quantity::before {
             position: absolute;
-            z-index: -1;
-            inset: -4px;
+            z-index: 1;
+            inset: -3px;
             border: 2px solid transparent;
             border-top-color: #9bd7ad;
             border-right-color: #9bd7ad;
             border-radius: 50%;
             content: '';
             pointer-events: none;
+            -webkit-animation: stockCountOrbit 2.4s linear infinite;
             animation: stockCountOrbit 2.4s linear infinite;
         }
-        @keyframes stockCountOrbit { to { transform: rotate(360deg); } }
+        @-webkit-keyframes stockCountOrbit {
+            from { -webkit-transform: rotate(0deg); }
+            to { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes stockCountOrbit {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
         .stock-card-updated {
             margin: auto 0 0;
             padding-top: 8px;
@@ -635,7 +644,11 @@
         @media (prefers-reduced-motion: reduce) {
             .stock-card-media.has-expired-stock::after,
             .stock-expiry-snake rect,
-            .stock-card-quantity::before { animation: none; }
+            .stock-card-quantity::before {
+                -webkit-animation: none;
+                animation: none;
+                border-color: #9bd7ad;
+            }
             .stock-age-choice-actions button { transition: none; }
         }
     </style>
@@ -938,11 +951,11 @@
                     actions.className = 'stock-age-choice-actions';
                     const oldStock = document.createElement('button');
                     oldStock.type = 'button';
-                    oldStock.textContent = 'Old stock · Keep dates';
+                    oldStock.textContent = 'Old stock';
                     const newStock = document.createElement('button');
                     newStock.className = 'stock-age-choice-new';
                     newStock.type = 'button';
-                    newStock.textContent = 'New stock · Today, 6:00 AM';
+                    newStock.textContent = 'New stock';
                     const cancel = document.createElement('button');
                     cancel.type = 'button';
                     cancel.textContent = 'Cancel';
