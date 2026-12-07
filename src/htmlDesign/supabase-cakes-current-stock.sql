@@ -648,6 +648,7 @@ create trigger cakes_current_stock_updated_at
     execute function public.touch_cakes_current_stock_updated_at();
 
 -- Keep this in sync with Current Stock's 24-hour day.
+-- A product stays visible when it has at least one positive lot under 72 hours old.
 create or replace function public.get_public_cakes_available_stock()
 returns table(product_key text, name text)
 language sql
@@ -664,13 +665,6 @@ as $$
           where lot.product_key = stock.product_key
             and lot.quantity > 0
             and lot.received_at > now() - interval '72 hours'
-      )
-      and not exists (
-          select 1
-          from public.cakes_current_stock_lots as lot
-          where lot.product_key = stock.product_key
-            and lot.quantity > 0
-            and lot.received_at <= now() - interval '72 hours'
       );
 $$;
 
