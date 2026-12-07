@@ -151,6 +151,15 @@
             background: #fff;
             box-shadow: 0 4px 16px rgba(0,0,0,0.08);
         }
+        .stock-card.stock-age-green {
+            box-shadow: 0 0 0 3px #2e8b57, 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .stock-card.stock-age-yellow {
+            box-shadow: 0 0 0 3px #d6bd18, 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .stock-card.stock-age-orange {
+            box-shadow: 0 0 0 3px #f4a261, 0 4px 16px rgba(0,0,0,0.08);
+        }
         .stock-card.has-expired-stock {
             box-shadow: 0 0 0 3px #b42318, 0 4px 16px rgba(0,0,0,0.08);
         }
@@ -325,9 +334,47 @@
         }
         .stock-overview-grid {
             display: grid;
-            grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(280px, 1.4fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 12px;
             margin-top: 12px;
+        }
+        .stock-analytics {
+            min-width: 0;
+            grid-column: 1 / -1;
+        }
+        .stock-analytics > summary {
+            display: flex;
+            min-height: 44px;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            border: 1px solid #cfe2d5;
+            border-radius: 10px;
+            background: #f7fbf8;
+            color: #1a3d2b;
+            font-size: 0.88rem;
+            font-weight: 700;
+            list-style: none;
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .stock-analytics > summary::-webkit-details-marker { display: none; }
+        .stock-analytics > summary::after {
+            color: #2e8b57;
+            content: '+';
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        .stock-analytics[open] > summary {
+            border-color: #9fc9ad;
+            background: #edf6f0;
+        }
+        .stock-analytics[open] > summary::after { content: '−'; }
+        .stock-analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 10px;
         }
         .stock-age-summary { min-width: 0; }
         .stock-age-stat {
@@ -345,7 +392,7 @@
             font-size: 1.4rem;
         }
         .stock-age-stat span { color: #668271; font-size: 0.7rem; }
-        .stock-total-quantity, .stock-category-panel {
+        .stock-total-quantity, .stock-category-panel, .stock-age-distribution-panel {
             min-width: 0;
             padding: 12px;
             border-radius: 10px;
@@ -361,6 +408,7 @@
         .stock-total-quantity strong { font-size: 1.4rem; }
         .stock-total-quantity span, .stock-total-quantity small { color: #668271; font-size: 0.7rem; }
         .stock-category-panel h3 { margin: 0; font-size: 0.78rem; text-align: center; }
+        .stock-age-distribution-panel h3 { margin: 0; font-size: 0.78rem; text-align: center; }
         .stock-category-chart {
             display: flex;
             height: 128px;
@@ -401,6 +449,52 @@
             font-size: 0.62rem;
             line-height: 1.2;
             text-align: center;
+        }
+        .stock-age-distribution-content {
+            display: grid;
+            min-height: 128px;
+            grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1.2fr);
+            align-items: center;
+            gap: 12px;
+            padding-top: 8px;
+        }
+        .stock-age-pie {
+            width: min(132px, 100%);
+            aspect-ratio: 1;
+            margin: auto;
+            border: 1px solid rgba(26, 61, 43, 0.12);
+            border-radius: 50%;
+            background: #e6ece8;
+        }
+        .stock-age-legend {
+            display: grid;
+            min-width: 0;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+        .stock-age-legend li {
+            display: grid;
+            min-width: 0;
+            grid-template-columns: 9px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 5px;
+            color: #355744;
+            font-size: 0.64rem;
+            line-height: 1.25;
+        }
+        .stock-age-legend-swatch {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+        }
+        .stock-age-legend-value {
+            color: #1a3d2b;
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+            text-align: right;
+            white-space: nowrap;
         }
         .stock-lots {
             display: grid;
@@ -608,10 +702,12 @@
         [hidden] { display: none !important; }
         @media (max-width: 1024px) {
             .stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+            .stock-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 768px) {
             .stock-main { width: 94%; }
             .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+            .stock-analytics-grid { grid-template-columns: 1fr; }
             .stock-card-media { height: 180px; }
             .stock-lot-add-option > summary {
                 display: flex;
@@ -674,11 +770,11 @@
             }
             .stock-age-overview { padding: 12px; }
             .stock-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-            .stock-category-panel { grid-column: 1 / -1; }
+            .stock-category-panel, .stock-age-distribution-panel { grid-column: 1 / -1; }
         }
         @media (max-width: 360px) {
             .stock-overview-grid { grid-template-columns: 1fr; }
-            .stock-category-panel { grid-column: auto; }
+            .stock-category-panel, .stock-age-distribution-panel { grid-column: auto; }
             .stock-hero-inner { flex-direction: column; }
             .stock-grid { grid-template-columns: 1fr; }
             .stock-card-media { height: 190px; }
@@ -731,10 +827,22 @@
                     <span>Total available quantity</span>
                     <small>Including expired stock</small>
                 </div>
-                <div class="stock-category-panel">
-                    <h3>Stock quantity by category</h3>
-                    <div class="stock-category-chart" id="stockCategoryChart" role="img" aria-label="Stock quantity by category"></div>
-                </div>
+                <details class="stock-analytics">
+                    <summary>Analytics</summary>
+                    <div class="stock-analytics-grid">
+                        <div class="stock-category-panel">
+                            <h3>Stock quantity by category</h3>
+                            <div class="stock-category-chart" id="stockCategoryChart" role="img" aria-label="Stock quantity by category"></div>
+                        </div>
+                        <div class="stock-age-distribution-panel">
+                            <h3>Available stock by age</h3>
+                            <div class="stock-age-distribution-content">
+                                <div class="stock-age-pie" id="stockAgePie" role="img" aria-label="Available stock age distribution"></div>
+                                <ul class="stock-age-legend" id="stockAgeLegend" aria-label="Available stock age quantities"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </details>
             </div>
             <p class="stock-age-note" id="stockValueNote" hidden>Items without a listed price are not included.</p>
         </section>
@@ -756,6 +864,8 @@
             const stockAgeSummary = document.getElementById('stockAgeSummary');
             const stockAvailableQuantity = document.getElementById('stockAvailableQuantity');
             const stockCategoryChart = document.getElementById('stockCategoryChart');
+            const stockAgePie = document.getElementById('stockAgePie');
+            const stockAgeLegend = document.getElementById('stockAgeLegend');
             const stockValueNote = document.getElementById('stockValueNote');
             const STOCK_CATEGORIES = ['Cakes', 'Pastries', 'Snacks', 'Other'];
             let stockItems = [];
@@ -866,16 +976,114 @@
                 };
             }
 
+            function updateAgeDistribution(totalAvailable, now) {
+                const buckets = [
+                    { label: 'Day 1', color: '#2e8b57', quantity: 0 },
+                    { label: 'Day 2', color: '#d6bd18', quantity: 0 },
+                    { label: 'Day 3', color: '#f4a261', quantity: 0 },
+                    { label: 'Expired', color: '#b42318', quantity: 0 }
+                ];
+                let lotQuantity = 0;
+                let unknownAgeQuantity = 0;
+
+                stockLots.forEach(lot => {
+                    const quantity = Number(lot.quantity);
+                    if (!Number.isFinite(quantity) || quantity <= 0) return;
+                    lotQuantity += quantity;
+
+                    const ageDetails = getStockItemAgeDetails(lot.received_at, now);
+                    if (!ageDetails) {
+                        unknownAgeQuantity += quantity;
+                        return;
+                    }
+                    const bucketIndex = ageDetails.expired
+                        ? 3
+                        : ageDetails.ageMs > 2 * DAY_MS
+                            ? 2
+                            : ageDetails.ageMs > DAY_MS
+                                ? 1
+                                : 0;
+                    buckets[bucketIndex].quantity += quantity;
+                });
+
+                unknownAgeQuantity += Math.max(0, totalAvailable - lotQuantity);
+                if (unknownAgeQuantity > 0) {
+                    buckets.push({ label: 'Age unavailable', color: '#87968b', quantity: unknownAgeQuantity });
+                }
+
+                const chartTotal = buckets.reduce((total, bucket) => total + bucket.quantity, 0);
+                stockAgeLegend.replaceChildren();
+                if (chartTotal <= 0) {
+                    stockAgePie.style.background = '#e6ece8';
+                    stockAgePie.setAttribute('aria-label', 'No available stock to chart by age.');
+                    buckets.forEach(bucket => {
+                        const legendItem = document.createElement('li');
+                        const swatch = document.createElement('span');
+                        swatch.className = 'stock-age-legend-swatch';
+                        swatch.style.backgroundColor = bucket.color;
+                        const label = document.createElement('span');
+                        label.textContent = bucket.label;
+                        const value = document.createElement('span');
+                        value.className = 'stock-age-legend-value';
+                        value.textContent = '0 · 0.0%';
+                        legendItem.append(swatch, label, value);
+                        stockAgeLegend.append(legendItem);
+                    });
+                    return;
+                }
+
+                const percentagesInTenths = buckets.map(bucket => Math.round(bucket.quantity / chartTotal * 1000));
+                const largestBucketIndex = buckets.reduce((largestIndex, bucket, index) =>
+                    bucket.quantity > buckets[largestIndex].quantity ? index : largestIndex, 0);
+                const percentageRoundingDifference = 1000 - percentagesInTenths.reduce((total, value) => total + value, 0);
+                percentagesInTenths[largestBucketIndex] += percentageRoundingDifference;
+
+                let cumulativePercentage = 0;
+                const pieSegments = buckets.map((bucket, index) => {
+                    const start = cumulativePercentage;
+                    cumulativePercentage = index === buckets.length - 1
+                        ? 100
+                        : cumulativePercentage + bucket.quantity / chartTotal * 100;
+                    return `${bucket.color} ${start}% ${cumulativePercentage}%`;
+                });
+                stockAgePie.style.background = `conic-gradient(${pieSegments.join(', ')})`;
+
+                const summary = buckets.map((bucket, index) =>
+                    `${bucket.label}: ${formatQuantity(bucket.quantity)} (${(percentagesInTenths[index] / 10).toFixed(1)}%)`
+                ).join(', ');
+                stockAgePie.setAttribute(
+                    'aria-label',
+                    `Available stock by age, totaling ${formatQuantity(chartTotal)} units. ${summary}.`
+                );
+
+                buckets.forEach((bucket, index) => {
+                    const percentage = (percentagesInTenths[index] / 10).toFixed(1);
+                    const legendItem = document.createElement('li');
+                    const swatch = document.createElement('span');
+                    swatch.className = 'stock-age-legend-swatch';
+                    swatch.style.backgroundColor = bucket.color;
+                    const label = document.createElement('span');
+                    label.textContent = bucket.label;
+                    const value = document.createElement('span');
+                    value.className = 'stock-age-legend-value';
+                    value.textContent = `${formatQuantity(bucket.quantity)} · ${percentage}%`;
+                    value.title = `${bucket.label}: ${formatQuantity(bucket.quantity)} (${percentage}%)`;
+                    legendItem.append(swatch, label, value);
+                    stockAgeLegend.append(legendItem);
+                });
+            }
+
             function updateAgeIndicators() {
                 const expiredProducts = new Set();
                 const freshProducts = new Set();
+                const ageTierByProduct = new Map();
                 const now = Date.now();
 
                 stockGrid.querySelectorAll('[data-lot-received-at]').forEach(lotElement => {
                     const quantity = Number(lotElement.dataset.lotQuantity);
                     const statusElement = lotElement.querySelector('.stock-lot-state');
                     const ageDetails = getStockItemAgeDetails(lotElement.dataset.lotReceivedAt, now);
-                    if (!ageDetails || !Number.isFinite(quantity)) {
+                    if (!ageDetails || !Number.isFinite(quantity) || quantity <= 0) {
                         statusElement.textContent = 'Age unavailable';
                         freshProducts.add(lotElement.closest('.stock-lots')?.dataset.productKey);
                         return;
@@ -895,6 +1103,14 @@
                     lotElement.classList.toggle('expired', ageDetails.expired);
                     statusElement.textContent = label;
                     const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
+                    const ageTier = ageDetails.expired
+                        ? 3
+                        : ageDetails.ageMs > 2 * DAY_MS
+                            ? 2
+                            : ageDetails.ageMs > DAY_MS
+                                ? 1
+                                : 0;
+                    ageTierByProduct.set(productKey, Math.max(ageTierByProduct.get(productKey) ?? 0, ageTier));
                     if (ageDetails.expired) expiredProducts.add(productKey);
                     else freshProducts.add(productKey);
                 });
@@ -902,7 +1118,12 @@
                 stockGrid.querySelectorAll('.stock-card-media').forEach(media => {
                     const productKey = media.dataset.productKey;
                     const hasExpiredStock = expiredProducts.has(productKey);
-                    media.closest('.stock-card')?.classList.toggle('has-expired-stock', hasExpiredStock);
+                    const stockCard = media.closest('.stock-card');
+                    const ageTier = ageTierByProduct.get(productKey) ?? 0;
+                    stockCard?.classList.toggle('stock-age-green', ageTier === 0);
+                    stockCard?.classList.toggle('stock-age-yellow', ageTier === 1);
+                    stockCard?.classList.toggle('stock-age-orange', ageTier === 2);
+                    stockCard?.classList.toggle('has-expired-stock', hasExpiredStock);
                     const hasOnlyExpiredStock = hasExpiredStock && !freshProducts.has(productKey);
                     media.classList.toggle('has-expired-stock', hasOnlyExpiredStock);
                     const snake = media.querySelector('.stock-expiry-snake');
@@ -944,6 +1165,7 @@
                 stat.append(value, caption);
                 stockAgeSummary.append(stat);
                 stockAvailableQuantity.textContent = formatQuantity(totalAvailable);
+                updateAgeDistribution(totalAvailable, now);
                 const maximumCategoryQuantity = Math.max(0, ...quantitiesByCategory.values());
                 stockCategoryChart.replaceChildren();
                 stockCategoryChart.setAttribute(

@@ -31,6 +31,9 @@
             transition: top 0.2s, right 0.2s, bottom 0.2s, width 0.2s, height 0.2s, padding 0.2s, border-radius 0.2s;
         }
         .current-stock-button:hover { background: #e8f5ee; }
+        .current-stock-button.stock-age-green { border-color: #2e8b57; }
+        .current-stock-button.stock-age-yellow { border-color: #d6bd18; }
+        .current-stock-button.stock-age-orange { border-color: #f4a261; }
         .current-stock-button.is-floating-icon {
             top: auto;
             right: 20px;
@@ -1780,7 +1783,8 @@
             let isPublishingStock = false;
             let isStockAdmin = false;
             let currentStockLots = [];
-            const STOCK_SHELF_LIFE_MS = 3 * 60 * 1000;
+            const STOCK_DAY_MS = 5 * 60 * 1000;
+            const STOCK_SHELF_LIFE_MS = 3 * STOCK_DAY_MS;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
@@ -1822,32 +1826,53 @@
 
             function updateExpiredStockNotice() {
                 const now = Date.now();
-                const expiredQuantity = currentStockLots.reduce((total, lot) => {
+                let expiredQuantity = 0;
+                let oldestAgeTier = null;
+                currentStockLots.forEach(lot => {
                     const receivedAt = Date.parse(lot.received_at);
                     const quantity = Number(lot.quantity);
-                    return Number.isFinite(receivedAt)
-                        && now - receivedAt >= STOCK_SHELF_LIFE_MS
-                        && Number.isFinite(quantity)
-                        && quantity > 0
-                        ? total + quantity
-                        : total;
-                }, 0);
+                    if (!Number.isFinite(receivedAt) || !Number.isFinite(quantity) || quantity <= 0) return;
+
+                    const ageMs = Math.max(0, now - receivedAt);
+                    const expired = ageMs >= STOCK_SHELF_LIFE_MS;
+                    const ageTier = expired
+                        ? 3
+                        : ageMs > 2 * STOCK_DAY_MS
+                            ? 2
+                            : ageMs > STOCK_DAY_MS
+                                ? 1
+                                : 0;
+                    oldestAgeTier = Math.max(oldestAgeTier ?? 0, ageTier);
+                    if (expired) expiredQuantity += quantity;
+                });
                 const hasExpiredStock = expiredQuantity > 0;
                 const formattedQuantity = expiredQuantity.toLocaleString('en-IN', { maximumFractionDigits: 3 });
 
                 expiredStockAlert.hidden = !hasExpiredStock;
                 expiredStockAlert.textContent = hasExpiredStock ? formattedQuantity : '';
+                currentStockButton.classList.toggle('stock-age-green', oldestAgeTier === 0);
+                currentStockButton.classList.toggle('stock-age-yellow', oldestAgeTier === 1);
+                currentStockButton.classList.toggle('stock-age-orange', oldestAgeTier === 2);
                 currentStockButton.classList.toggle('has-expired', hasExpiredStock);
                 currentStockSnake.hidden = !hasExpiredStock;
+                const ageDescription = oldestAgeTier === 2
+                    ? 'Available stock includes items older than 48 hours.'
+                    : oldestAgeTier === 1
+                        ? 'Available stock includes items older than 24 hours.'
+                        : oldestAgeTier === 0
+                            ? 'Available stock is within 24 hours.'
+                            : 'No available stock age information.';
                 currentStockButton.setAttribute(
                     'aria-label',
                     hasExpiredStock
                         ? `Current stock — ${formattedQuantity} expired item${expiredQuantity === 1 ? '' : 's'}`
-                        : 'Current stock'
+                        : `Current stock. ${ageDescription}`
                 );
                 currentStockButton.title = hasExpiredStock
                     ? `${formattedQuantity} expired item${expiredQuantity === 1 ? '' : 's'}.`
-                    : 'View current stock.';
+                    : oldestAgeTier === null
+                        ? 'View current stock.'
+                        : `${ageDescription} The oldest available lot determines the border color.`;
             }
 
             async function refreshExpiredStockNotice() {
