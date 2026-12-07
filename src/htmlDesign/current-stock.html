@@ -153,6 +153,7 @@
             gap: 8px;
             overflow-x: auto;
             padding: 2px 2px 6px;
+            scroll-behavior: smooth;
             scrollbar-width: thin;
         }
         .stock-age-filter-button {
@@ -998,6 +999,7 @@
             const stockAgePie = document.getElementById('stockAgePie');
             const stockAgeLegend = document.getElementById('stockAgeLegend');
             const stockValueNote = document.getElementById('stockValueNote');
+            const stockAgeFilterOptions = document.querySelector('.stock-age-filter-options');
             const STOCK_CATEGORIES = ['Cakes', 'Pastries', 'Snacks', 'Other'];
             const STOCK_AGE_FILTERS = [
                 { id: 'all', label: 'All' },
@@ -1487,6 +1489,23 @@
                     const count = button.querySelector(`[data-age-filter-count="${button.dataset.ageFilter}"]`);
                     if (count) count.textContent = formatQuantity(counts[button.dataset.ageFilter] ?? 0);
                 });
+            }
+
+            function centerAgeFilterButton(button) {
+                const containerBounds = stockAgeFilterOptions.getBoundingClientRect();
+                const buttonBounds = button.getBoundingClientRect();
+                const maxScrollLeft = stockAgeFilterOptions.scrollWidth - stockAgeFilterOptions.clientWidth;
+                const targetScrollLeft = Math.max(0, Math.min(
+                    maxScrollLeft,
+                    stockAgeFilterOptions.scrollLeft
+                        + buttonBounds.left + buttonBounds.width / 2
+                        - containerBounds.left - containerBounds.width / 2
+                ));
+                if (typeof stockAgeFilterOptions.scrollTo === 'function') {
+                    stockAgeFilterOptions.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+                } else {
+                    stockAgeFilterOptions.scrollLeft = targetScrollLeft;
+                }
             }
 
             function updateStockAgeFilterVisibility() {
@@ -2342,6 +2361,7 @@
                             String(filterButton.dataset.ageFilter === selectedAgeFilter)
                         )
                     );
+                    centerAgeFilterButton(button);
                     updateStockAgeFilterVisibility();
                 });
             });
