@@ -2589,9 +2589,11 @@
             const searchResultsWrap = document.getElementById('searchResultsWrap');
             const searchGrid        = document.getElementById('searchGrid');
             const srLabel           = document.getElementById('srLabel');
+            let hasPinnedSearchResult = false;
 
             function renderSearchResults(query, pinnedCards = []) {
                 const q = query.trim().toLowerCase();
+                hasPinnedSearchResult = !q && pinnedCards.length > 0;
                 if (!q && !pinnedCards.length) {
                     searchResultsWrap.classList.remove('open');
                     searchClear.style.display = 'none';
@@ -2673,9 +2675,17 @@
                 });
             }
 
+            document.addEventListener('pointerdown', event => {
+                if (!hasPinnedSearchResult || !(event.target instanceof Node)) return;
+                if (searchResultsWrap.contains(event.target)) return;
+                hasPinnedSearchResult = false;
+                searchResultsWrap.classList.remove('open');
+            });
+
             searchInput.addEventListener('input', () => renderSearchResults(searchInput.value));
             searchClear.addEventListener('click', () => {
                 searchInput.value = '';
+                hasPinnedSearchResult = false;
                 searchResultsWrap.classList.remove('open');
                 searchClear.style.display = 'none';
                 searchInput.focus();
