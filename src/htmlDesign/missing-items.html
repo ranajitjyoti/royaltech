@@ -224,6 +224,47 @@
             color: #668271;
             text-align: center;
         }
+        .missing-summary {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .missing-summary-card {
+            flex: 1;
+            min-width: 140px;
+            padding: 16px 20px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+        }
+        .missing-summary-card h3 {
+            margin: 0 0 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #668271;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .missing-summary-value {
+            display: block;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #1a3d2b;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+        .missing-summary-sub {
+            display: block;
+            margin-top: 3px;
+            font-size: 0.72rem;
+            color: #668271;
+        }
+        @media (max-width: 480px) {
+            .missing-summary { gap: 10px; }
+            .missing-summary-card { padding: 12px 14px; }
+            .missing-summary-value { font-size: 1.2rem; }
+        }
         @media (max-width: 1000px) {
             .missing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
         }
@@ -273,6 +314,23 @@
             <button class="refresh-button" id="refreshMissingItems" type="button">Refresh</button>
         </div>
         <p class="missing-note">Each cart update creates a separate dated lot. Recording missing items does not change Current Stock; no expiry or age tracking is used.</p>
+        <div class="missing-summary" id="missingSummary" hidden>
+            <div class="missing-summary-card">
+                <h3>Total missing stock</h3>
+                <strong class="missing-summary-value" id="summaryAmount">₹ 0</strong>
+                <span class="missing-summary-sub">Items with price data</span>
+            </div>
+            <div class="missing-summary-card">
+                <h3>Total quantity</h3>
+                <strong class="missing-summary-value" id="summaryQty">0</strong>
+                <span class="missing-summary-sub">All recorded lots</span>
+            </div>
+            <div class="missing-summary-card">
+                <h3>Products</h3>
+                <strong class="missing-summary-value" id="summaryProducts">0</strong>
+                <span class="missing-summary-sub">Unique items missing</span>
+            </div>
+        </div>
         <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
         <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
     </main>
@@ -287,6 +345,10 @@
         const refreshButton = document.getElementById('refreshMissingItems');
         const searchInput = document.getElementById('missingItemsSearch');
         const grid = document.getElementById('missingItemsGrid');
+        const missingSummary = document.getElementById('missingSummary');
+        const summaryAmount = document.getElementById('summaryAmount');
+        const summaryQty = document.getElementById('summaryQty');
+        const summaryProducts = document.getElementById('summaryProducts');
         let lots = [];
 
         function request(action) {
@@ -338,6 +400,12 @@
         function updateStatus() {
             const productCount = new Set(lots.map(l => l.product_key)).size;
             status.textContent = `${productCount} product${productCount === 1 ? '' : 's'} · ${lots.length} dated lot${lots.length === 1 ? '' : 's'}.`;
+            const totalQty = lots.reduce((s, l) => s + Number(l.quantity), 0);
+            const totalAmount = lots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+            summaryAmount.textContent = `₹ ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+            summaryQty.textContent = totalQty.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+            summaryProducts.textContent = productCount;
+            missingSummary.hidden = !lots.length;
         }
 
         async function deleteLot(lotId, btn, card) {

@@ -44,4 +44,17 @@ create policy "Admins can delete missing item lots"
     to authenticated
     using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
 
+-- Add refunded_at column for refund tracking (null = missing, timestamp = refunded)
+alter table public.cakes_missing_item_lots add column if not exists refunded_at timestamptz default null;
+
+grant update on public.cakes_missing_item_lots to authenticated;
+
+drop policy if exists "Admins can update missing item lots" on public.cakes_missing_item_lots;
+create policy "Admins can update missing item lots"
+    on public.cakes_missing_item_lots
+    for update
+    to authenticated
+    using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'))
+    with check (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
+
 notify pgrst, 'reload schema';

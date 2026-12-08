@@ -2345,7 +2345,7 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
                 for (let from = 0; ; from += pageSize) {
                     const { data, error } = await supabase
                         .from('cakes_missing_item_lots')
-                        .select('lot_id, product_key, name, image_url, quantity, recorded_at')
+                        .select('lot_id, product_key, name, image_url, quantity, price, refunded_at, recorded_at')
                         .order('recorded_at', { ascending: false })
                         .order('lot_id', { ascending: false })
                         .range(from, from + pageSize - 1);
