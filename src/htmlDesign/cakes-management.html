@@ -38,14 +38,57 @@
             cursor: pointer;
         }
         .preview-links a:hover, button:hover { background: #1e6b40; }
-        .notice {
-            border: 1px solid #e6c86e;
-            border-radius: 12px;
-            background: #fff8dc;
-            color: #654d0a;
-            padding: 14px 16px;
+        .shop-management {
             margin-bottom: 18px;
-            font-size: 0.88rem;
+            border: 1px solid #d6e5d9;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 3px 14px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+        }
+        .shop-management > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            background: #e8f5ee;
+            color: #2e6c45;
+            cursor: pointer;
+            font-weight: 700;
+            list-style: none;
+        }
+        .shop-management > summary::-webkit-details-marker,
+        .shop-management-subsection > summary::-webkit-details-marker { display: none; }
+        .shop-management > summary::after,
+        .shop-management-subsection > summary::after {
+            content: '+';
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        .shop-management[open] > summary::after,
+        .shop-management-subsection[open] > summary::after { content: '−'; }
+        .shop-management > summary h2,
+        .shop-management-subsection > summary h2 { margin: 0; font-size: 1rem; }
+        .shop-management-content { padding: 14px; }
+        .shop-management-content > :last-child { margin-bottom: 0; }
+        .shop-management-subsection {
+            margin-bottom: 18px;
+            border: 1px solid #cbdccf;
+            border-radius: 12px;
+            background: #fff;
+            overflow: hidden;
+        }
+        .shop-management-subsection > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 11px 14px;
+            background: #f4f8f5;
+            color: #2e6c45;
+            cursor: pointer;
+            list-style: none;
         }
         .shop-availability {
             padding: 10px;
@@ -97,6 +140,13 @@
             border-radius: 12px;
             background: #fff;
             box-shadow: 0 3px 14px rgba(0, 0, 0, 0.06);
+        }
+        .shop-management-subsection .cakes-orders-section {
+            margin: 0;
+            border: 0;
+            border-top: 1px solid #e0ebe3;
+            border-radius: 0;
+            box-shadow: none;
         }
         .cakes-orders-toolbar, .cakes-orders-actions {
             display: flex;
@@ -525,7 +575,6 @@
 
         <div id="admin-panel" hidden>
             <header style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-                <aside class="notice" style="margin:0; flex:1;">Catalog changes are stored in Supabase and shared with customers.</aside>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                     <nav class="preview-links" aria-label="Customer catalog previews">
                         <a href="./cakes.html" target="_blank" rel="noopener">Preview Cakes page</a>
@@ -534,6 +583,10 @@
                     <button id="admin-logout" type="button" style="background:#9b3d3d;">Sign out</button>
                 </div>
             </header>
+
+            <details class="shop-management" id="shop-management">
+                <summary><h2>Shop Management</h2></summary>
+                <div class="shop-management-content">
 
             <details class="shop-availability" aria-labelledby="shop-availability-title">
                 <summary><h2 id="shop-availability-title" tabindex="-1">Shop order acceptance</h2></summary>
@@ -546,10 +599,11 @@
                 </div>
             </details>
 
-            <section class="cakes-orders-section" aria-labelledby="cakes-orders-title">
+            <details class="shop-management-subsection" id="cakes-orders-settings">
+                <summary><h2 id="cakes-orders-title">🔔 Cakes orders</h2></summary>
+                <section class="cakes-orders-section" aria-labelledby="cakes-orders-title">
                 <div class="cakes-orders-toolbar">
                     <div>
-                        <h2 id="cakes-orders-title">🔔 Cakes orders</h2>
                         <p>Orders stay pending until WhatsApp is verified with the customer.</p>
                     </div>
                     <div class="cakes-orders-actions">
@@ -565,7 +619,8 @@
                     <div id="cakes-orders-list"></div>
                 </div>
                 <p class="cakes-orders-state">Before first use, apply the <a href="./supabase-cakes-orders.sql" target="_blank" rel="noopener">Cakes orders SQL</a>, deploy the <code>cakes-orders</code> Edge Function, and <a href="../../supabase/cakes-orders-setup.md" target="_blank" rel="noopener">follow the setup steps</a> for VAPID secrets.</p>
-            </section>
+                </section>
+            </details>
 
             <details class="cakes-discount-section">
                 <summary><h2>🎉 Cakes page discount</h2></summary>
@@ -669,6 +724,17 @@
                 </div>
             </details>
 
+            <details class="section-visibility" aria-labelledby="section-visibility-title">
+                <summary><h2 id="section-visibility-title">Page section visibility</h2></summary>
+                <div class="section-visibility-content">
+                    <p>Hide or show a whole section on the selected customer page. Individual product settings remain unchanged.</p>
+                    <div id="section-list" aria-live="polite"></div>
+                </div>
+            </details>
+
+                </div>
+            </details>
+
             <div class="product-search-panel">
                 <label for="product-search">Find and select a product</label>
                 <div class="product-search-control">
@@ -682,13 +748,6 @@
                 <p class="product-count" id="product-count" style="margin:0;"></p>
                 <button id="toggle-hidden-products" type="button" aria-pressed="false" hidden>Show hidden items</button>
             </div>
-            <details class="section-visibility" aria-labelledby="section-visibility-title">
-                <summary><h2 id="section-visibility-title">Page section visibility</h2></summary>
-                <div class="section-visibility-content">
-                    <p>Hide or show a whole section on the selected customer page. Individual product settings remain unchanged.</p>
-                    <div id="section-list" aria-live="polite"></div>
-                </div>
-            </details>
             <section id="product-list" aria-label="Products"></section>
         </div>
     </main>

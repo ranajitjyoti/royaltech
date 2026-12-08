@@ -1060,7 +1060,9 @@ async function startAdmin() {
     const status = document.getElementById('catalog-status');
     const appSettingsRequested = new URLSearchParams(window.location.search).get('settings') === '1';
     const appSettingsTitle = document.getElementById('shop-availability-title');
+    const shopManagementPanel = document.getElementById('shop-management');
     const shopAvailabilityPanel = document.querySelector('.shop-availability');
+    const cakesOrdersSettingsPanel = document.getElementById('cakes-orders-settings');
     const discountSettingsPanel = document.querySelector('.cakes-discount-section');
     let appSettingsOpened = false;
     if (appSettingsRequested) {
@@ -1621,6 +1623,7 @@ async function startAdmin() {
         if (canEdit) {
             if (appSettingsRequested && !appSettingsOpened) {
                 appSettingsOpened = true;
+                shopManagementPanel.open = true;
                 shopAvailabilityPanel.open = true;
                 discountSettingsPanel.open = true;
                 appSettingsTitle.focus({ preventScroll: true });
@@ -1629,6 +1632,8 @@ async function startAdmin() {
             renderProducts();
             const openOrdersFromNotification = new URLSearchParams(window.location.search).get('orders') === '1';
             if (openOrdersFromNotification) {
+                shopManagementPanel.open = true;
+                cakesOrdersSettingsPanel.open = true;
                 ordersPanel.hidden = false;
                 ordersToggle.setAttribute('aria-expanded', 'true');
             }
