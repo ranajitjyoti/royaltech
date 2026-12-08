@@ -994,10 +994,12 @@ function createProductRow(record, override, draft, canEdit, onDraftChange, onSav
 
     const editFields = document.createElement('div');
     editFields.className = 'product-edit-fields';
+    const descriptionField = createField('Description', descriptionInput);
+    descriptionField.classList.add('product-description-field');
     editFields.append(
         createField('Product name', nameInput),
         createField('Price (₹)', priceInput),
-        createField('Description', descriptionInput)
+        descriptionField
     );
     const editActions = document.createElement('div');
     editActions.className = 'product-edit-actions';
@@ -1920,10 +1922,16 @@ async function startAdmin() {
         if (!(event.target instanceof Element)) return;
         const summary = event.target.closest('.product-edit > summary');
         const selectedEditor = summary?.parentElement;
-        if (!(selectedEditor instanceof HTMLDetailsElement) || selectedEditor.open) return;
+        if (!(selectedEditor instanceof HTMLDetailsElement)) return;
+        const selectedRow = selectedEditor.closest('.product-row');
+        const willOpen = !selectedEditor.open;
         productList.querySelectorAll('.product-edit[open]').forEach(openEditor => {
-            if (openEditor !== selectedEditor) openEditor.open = false;
+            if (openEditor !== selectedEditor) {
+                openEditor.open = false;
+                openEditor.closest('.product-row')?.classList.remove('is-editing');
+            }
         });
+        selectedRow?.classList.toggle('is-editing', willOpen);
     });
     toggleHiddenProducts.addEventListener('click', () => {
         showHiddenProducts = !showHiddenProducts;

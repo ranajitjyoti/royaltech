@@ -414,12 +414,17 @@
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.035);
             overflow: hidden;
         }
+        .product-row.is-editing { grid-column: 1 / -1; }
         .product-preview-image {
             display: block;
             width: 100%;
             aspect-ratio: 4 / 3;
             object-fit: cover;
             background: #edf4ee;
+        }
+        .product-row.is-editing .product-preview-image {
+            width: min(100%, 320px);
+            align-self: center;
         }
         .product-preview-info {
             display: grid;
@@ -467,10 +472,10 @@
             flex-wrap: nowrap;
             align-items: center;
             justify-content: space-between;
-            padding: 10px 12px;
+            padding: 7px 10px;
             color: #2e6c45;
             cursor: pointer;
-            font-size: 0.84rem;
+            font-size: 0.78rem;
             font-weight: 700;
             line-height: 1.2;
             list-style: none;
@@ -491,9 +496,11 @@
             grid-template-columns: 1fr 1fr;
             gap: 10px;
         }
+        .product-row.is-editing .product-edit-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .product-edit-fields .product-description-field { grid-column: 1 / -1; min-width: 0; }
         .product-edit-fields textarea {
             min-width: 0;
-            grid-column: 1 / -1;
+            width: 100%;
             min-height: 72px;
             resize: vertical;
             border: 1px solid #cbdccf;
@@ -713,7 +720,7 @@
             .btn-add-product { grid-column: 1 / -1; }
             .product-category-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; }
             .product-edit-fields { grid-template-columns: 1fr; }
-            .product-edit-fields textarea { grid-column: 1; }
+            .product-row.is-editing .product-edit-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .toggle-btn { font-size: 0.78rem; padding: 6px 11px; }
             .product-preview-image { height: 150px; }
         }
