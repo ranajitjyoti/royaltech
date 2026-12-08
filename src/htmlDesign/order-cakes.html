@@ -627,6 +627,14 @@
         }
         .btn-missing-items:hover:not(:disabled) { background: #fff0c2; }
         .btn-missing-items:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-damaged-items {
+            width: 100%; padding: 10px; margin-top: 8px;
+            background: #fff0ee; color: #8b1a0b;
+            border: 1px solid #e05c4a; border-radius: 10px;
+            font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        }
+        .btn-damaged-items:hover:not(:disabled) { background: #ffe0dc; }
+        .btn-damaged-items:disabled { opacity: 0.55; cursor: not-allowed; }
         .stock-action-help { margin-top: 8px; color: #668271; font-size: 0.7rem; line-height: 1.45; }
         .stock-update-status { margin-top: 6px; color: #4a7c5e; font-size: 0.75rem; }
         .stock-update-status.error { color: #b42318; }
@@ -1729,6 +1737,7 @@
             <button class="btn-add-stock" id="addStockButton" type="button" disabled>Add new stock</button>
             <p class="stock-action-help">Record every cart item as a dated missing-item lot. This does not change Current Stock.</p>
             <button class="btn-missing-items" id="recordMissingItemsButton" type="button" disabled>Update as missing items</button>
+            <button class="btn-damaged-items" id="recordDamagedItemsButton" type="button" disabled>🔴 Update as damaged items</button>
             <p class="stock-update-status" id="stockUpdateStatus" role="status" aria-live="polite"></p>
             <p class="stock-admin-help" id="stockAdminHelp">
                 Authorized admin sign-in is required to update stock or record missing items.
@@ -1824,6 +1833,7 @@
             const updateStockButton = document.getElementById('updateStockButton');
             const addStockButton = document.getElementById('addStockButton');
             const recordMissingItemsButton = document.getElementById('recordMissingItemsButton');
+            const recordDamagedItemsButton = document.getElementById('recordDamagedItemsButton');
             const customItemDetails = document.getElementById('customItemDetails');
             const customItemForm = document.getElementById('customItemForm');
             const stockUpdateStatus = document.getElementById('stockUpdateStatus');
@@ -2091,6 +2101,7 @@
                 updateStockButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 addStockButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 recordMissingItemsButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
+                recordDamagedItemsButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 customItemDetails.hidden = !entries.length;
                 if (!entries.length) {
                     drawerItems.innerHTML = '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
@@ -2340,7 +2351,7 @@
             updateStockButton.addEventListener('click', () => runStockAction('replace'));
             addStockButton.addEventListener('click', () => runStockAction('add'));
 
-            async function runMissingItemsAction() {
+            async function runMissingItemsAction(lotType = 'missing') {
                 const items = Object.entries(cartData)
                     .filter(([, item]) => item.qty > 0)
                     .map(([key, item]) => ({
@@ -2352,27 +2363,31 @@
                     }));
                 if (!items.length || isPublishingStock || !isStockAdmin) return;
 
+                const isDamaged = lotType === 'damaged';
                 isPublishingStock = true;
                 stockUpdateStatus.classList.remove('error');
-                stockUpdateStatus.textContent = 'Recording cart items as missing…';
-                recordMissingItemsButton.textContent = 'Recording…';
+                stockUpdateStatus.textContent = isDamaged ? 'Recording cart items as damaged…' : 'Recording cart items as missing…';
+                recordMissingItemsButton.textContent = isDamaged ? 'Update as missing items' : 'Recording…';
+                recordDamagedItemsButton.textContent = isDamaged ? 'Recording…' : '🔴 Update as damaged items';
                 syncDrawer();
                 try {
-                    await requestStockAction('record-missing-items', { items });
-                    stockUpdateStatus.textContent = `Recorded ${items.length} cart item${items.length === 1 ? '' : 's'} as missing at the current time. Current Stock was not changed.`;
+                    await requestStockAction(isDamaged ? 'record-damaged-items' : 'record-missing-items', { items });
+                    stockUpdateStatus.textContent = `Recorded ${items.length} cart item${items.length === 1 ? '' : 's'} as ${isDamaged ? 'damaged' : 'missing'} at the current time. Current Stock was not changed.`;
                 } catch (error) {
                     stockUpdateStatus.classList.add('error');
                     stockUpdateStatus.textContent = error instanceof Error
-                        ? `Could not record missing items: ${error.message}`
-                        : 'Could not record missing items.';
+                        ? `Could not record ${isDamaged ? 'damaged' : 'missing'} items: ${error.message}`
+                        : `Could not record ${isDamaged ? 'damaged' : 'missing'} items.`;
                 } finally {
                     isPublishingStock = false;
                     recordMissingItemsButton.textContent = 'Update as missing items';
+                    recordDamagedItemsButton.textContent = '🔴 Update as damaged items';
                     syncDrawer();
                 }
             }
 
-            recordMissingItemsButton.addEventListener('click', runMissingItemsAction);
+            recordMissingItemsButton.addEventListener('click', () => runMissingItemsAction('missing'));
+            recordDamagedItemsButton.addEventListener('click', () => runMissingItemsAction('damaged'));
             window.setInterval(updateExpiredStockNotice, 1000);
             window.setInterval(refreshExpiredStockNotice, 30000);
             window.addEventListener('focus', refreshExpiredStockNotice);

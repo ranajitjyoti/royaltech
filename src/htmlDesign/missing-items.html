@@ -250,6 +250,17 @@
             font-weight: 600;
             cursor: pointer;
         }
+        .lot-type-section { margin-top: 10px; border-top: 1px solid #e6efe9; }
+        .lot-type-section > summary {
+            padding: 8px 0 2px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lot-type-section.type-missing > summary { color: #684b0b; }
+        .lot-type-section.type-damaged > summary { color: #8b1a0b; }
+        .missing-lot.type-damaged { background: #fff5f4; }
+        .missing-lot.type-damaged strong { color: #8b1a0b; }
         .missing-empty {
             grid-column: 1 / -1;
             margin: 0;
@@ -318,6 +329,30 @@
             .missing-card-media { height: 150px; }
             .missing-card-info { padding: 10px 12px 14px; }
         }
+        .missing-filter-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 7px 16px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 999px;
+            background: #fff;
+            color: #4a7c5e;
+            font: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .filter-btn:hover { background: #e8f5ee; }
+        .filter-btn.active {
+            background: #2e8b57;
+            color: #fff;
+            border-color: #2e8b57;
+        }
         @media (max-width: 360px) {
             .stock-hero-inner { flex-direction: column; }
             .missing-grid { grid-template-columns: 1fr; }
@@ -366,6 +401,11 @@
                 <span class="missing-summary-sub">Unique items missing</span>
             </div>
         </div>
+        <div class="missing-filter-bar" id="missingFilterBar" role="group" aria-label="Filter lots">
+            <button class="filter-btn" data-filter="active" type="button">Active</button>
+            <button class="filter-btn" data-filter="refunded" type="button">Refunded</button>
+            <button class="filter-btn" data-filter="all" type="button">All</button>
+        </div>
         <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
         <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
     </main>
@@ -385,6 +425,10 @@
         const summaryQty = document.getElementById('summaryQty');
         const summaryProducts = document.getElementById('summaryProducts');
         let lots = [];
+        let currentFilter = 'active';
+
+        const LOT_TYPE_LABEL = { missing: '⚠️ Missing', damaged: '🔴 Damaged' };
+        const LOT_TYPE_COLOR = { missing: '#684b0b', damaged: '#8b1a0b' };
 
         function request(action) {
             return new Promise((resolve, reject) => {
@@ -461,20 +505,62 @@
             renderLots();
         }
 
+        function setFilter(f) {
+            currentFilter = f;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === f);
+            });
+            renderLots();
+        }
+
+        function buildLotRow(lot) {
+            const isRefunded = Boolean(lot.refunded_at);
+            const lotType = lot.lot_type || 'missing';
+            const row = document.createElement('div');
+            row.className = 'missing-lot' + (isRefunded ? ' is-refunded' : '') + (lotType === 'damaged' ? ' type-damaged' : '');
+            const qty = document.createElement('strong');
+            qty.textContent = `${formatQuantity(lot.quantity)} in this lot${lot.price > 0 ? ` · ₹ ${Number(lot.quantity * lot.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`;
+            const time = document.createElement('time');
+            time.dateTime = lot.recorded_at;
+            time.textContent = `Recorded ${formatTimestamp(lot.recorded_at)}`;
+            row.append(qty, time);
+            if (isRefunded) {
+                const badge = document.createElement('span');
+                badge.className = 'refunded-badge';
+                badge.textContent = `✔ Refunded ${formatTimestamp(lot.refunded_at)}`;
+                row.append(badge);
+            } else {
+                const refundBtn = document.createElement('button');
+                refundBtn.className = 'refund-lot-btn';
+                refundBtn.type = 'button';
+                refundBtn.textContent = '✔ Mark Refunded';
+                refundBtn.addEventListener('click', () => refundLot(lot.lot_id, refundBtn));
+                row.append(refundBtn);
+            }
+            return row;
+        }
+
         function renderLots() {
             const query = searchInput.value.trim().toLocaleLowerCase();
             const products = new Map();
-            lots.forEach(lot => {
+            const filteredLots = currentFilter === 'all' ? lots
+                : currentFilter === 'refunded' ? lots.filter(l => l.refunded_at)
+                : lots.filter(l => !l.refunded_at);
+            filteredLots.forEach(lot => {
                 let p = products.get(lot.product_key);
                 if (!p) {
-                    p = { name: lot.name, imageUrl: lot.image_url, activeLots: [], refundedLots: [], total: 0, totalAmount: 0 };
+                    // lotsByType: Map<lotType, { active: [], refunded: [] }>
+                    p = { name: lot.name, imageUrl: lot.image_url, lotsByType: new Map(), total: 0, totalAmount: 0 };
                     products.set(lot.product_key, p);
                 }
                 if (!p.imageUrl && lot.image_url) p.imageUrl = lot.image_url;
+                const lotType = lot.lot_type || 'missing';
+                if (!p.lotsByType.has(lotType)) p.lotsByType.set(lotType, { active: [], refunded: [] });
+                const bucket = p.lotsByType.get(lotType);
                 if (lot.refunded_at) {
-                    p.refundedLots.push(lot);
+                    bucket.refunded.push(lot);
                 } else {
-                    p.activeLots.push(lot);
+                    bucket.active.push(lot);
                     p.total += Number(lot.quantity);
                     p.totalAmount += Number(lot.quantity) * Number(lot.price || 0);
                 }
@@ -488,8 +574,8 @@
                 const empty = document.createElement('p');
                 empty.className = 'missing-empty';
                 empty.textContent = products.size
-                    ? `No missing items match "${searchInput.value.trim()}".`
-                    : 'No missing item lots have been recorded yet.';
+                    ? `No items match "${searchInput.value.trim()}".`
+                    : 'No lots have been recorded yet.';
                 grid.replaceChildren(empty);
                 return;
             }
@@ -499,6 +585,7 @@
                 card.className = 'missing-card';
                 card.dataset.productKey = productKey;
 
+                // — media
                 const media = document.createElement('div');
                 media.className = 'missing-card-media';
                 if (product.imageUrl) {
@@ -517,6 +604,7 @@
                 qtyBadge.textContent = `📦 ${formatQuantity(product.total)}`;
                 media.append(qtyBadge);
 
+                // — info
                 const info = document.createElement('div');
                 info.className = 'missing-card-info';
 
@@ -526,8 +614,9 @@
                 nameEl.textContent = product.name;
                 const totalEl = document.createElement('span');
                 totalEl.className = 'missing-total';
-                totalEl.title = 'Active missing amount';
-                if (product.activeLots.length === 0) {
+                totalEl.title = 'Active total';
+                const allRefunded = [...product.lotsByType.values()].every(b => b.active.length === 0);
+                if (allRefunded) {
                     totalEl.textContent = '✔ All refunded';
                     totalEl.style.cssText = 'background:#e8f5ee;color:#2e8b57;';
                 } else {
@@ -537,60 +626,49 @@
                 }
                 titleRow.append(nameEl, totalEl);
 
+                // — details wrapper
                 const details = document.createElement('details');
                 details.className = 'missing-details';
                 const summary = document.createElement('summary');
-                const activeCount = product.activeLots.length;
-                summary.textContent = `More · ${activeCount} active lot${activeCount === 1 ? '' : 's'}`;
-                const lotList = document.createElement('div');
-                lotList.className = 'missing-lots';
+                const totalActiveLots = [...product.lotsByType.values()].reduce((s, b) => s + b.active.length, 0);
+                summary.textContent = `More · ${totalActiveLots} active lot${totalActiveLots === 1 ? '' : 's'}`;
+                details.append(summary);
 
-                product.activeLots.forEach(lot => {
-                    const row = document.createElement('div');
-                    row.className = 'missing-lot';
-                    const qty = document.createElement('strong');
-                    qty.textContent = `${formatQuantity(lot.quantity)} in this lot${lot.price > 0 ? ` · ₹ ${Number(lot.quantity * lot.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`;
-                    const time = document.createElement('time');
-                    time.dateTime = lot.recorded_at;
-                    time.textContent = `Recorded ${formatTimestamp(lot.recorded_at)}`;
-                    const refundBtn = document.createElement('button');
-                    refundBtn.className = 'refund-lot-btn';
-                    refundBtn.type = 'button';
-                    refundBtn.textContent = '✔ Mark Refunded';
-                    refundBtn.addEventListener('click', () => refundLot(lot.lot_id, refundBtn));
-                    row.append(qty, time, refundBtn);
-                    lotList.append(row);
+                // — one collapsible section per lot_type
+                const TYPE_ORDER = ['missing', 'damaged'];
+                const allTypes = [...new Set([...TYPE_ORDER, ...product.lotsByType.keys()])];
+                allTypes.forEach(lotType => {
+                    const bucket = product.lotsByType.get(lotType);
+                    if (!bucket || (bucket.active.length === 0 && bucket.refunded.length === 0)) return;
+
+                    const typeSection = document.createElement('details');
+                    typeSection.className = `lot-type-section type-${lotType}`;
+                    typeSection.open = true;
+                    const typeSummary = document.createElement('summary');
+                    typeSummary.textContent = `${LOT_TYPE_LABEL[lotType] || lotType} · ${bucket.active.length} active`;
+                    const lotList = document.createElement('div');
+                    lotList.className = 'missing-lots';
+                    bucket.active.forEach(lot => lotList.append(buildLotRow(lot)));
+                    typeSection.append(typeSummary, lotList);
+
+                    // refunded sub-section
+                    if (bucket.refunded.length > 0) {
+                        const refSec = document.createElement('details');
+                        refSec.className = 'missing-refunded-section';
+                        const refSum = document.createElement('summary');
+                        refSum.textContent = `✔ ${bucket.refunded.length} refunded`;
+                        const refList = document.createElement('div');
+                        refList.className = 'missing-lots';
+                        bucket.refunded.forEach(lot => refList.append(buildLotRow(lot)));
+                        refSec.append(refSum, refList);
+                        typeSection.append(refSec);
+                    }
+
+                    details.append(typeSection);
                 });
 
-                details.append(summary, lotList);
-
-                if (product.refundedLots.length > 0) {
-                    const refundedSection = document.createElement('details');
-                    refundedSection.className = 'missing-refunded-section';
-                    const refundedSummary = document.createElement('summary');
-                    refundedSummary.textContent = `✔ ${product.refundedLots.length} refunded lot${product.refundedLots.length === 1 ? '' : 's'}`;
-                    const refundedList = document.createElement('div');
-                    refundedList.className = 'missing-lots';
-                    product.refundedLots.forEach(lot => {
-                        const row = document.createElement('div');
-                        row.className = 'missing-lot is-refunded';
-                        const qty = document.createElement('strong');
-                        qty.textContent = `${formatQuantity(lot.quantity)}${lot.price > 0 ? ` · ₹ ${Number(lot.quantity * lot.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`;
-                        const time = document.createElement('time');
-                        time.dateTime = lot.recorded_at;
-                        time.textContent = `Recorded ${formatTimestamp(lot.recorded_at)}`;
-                        const badge = document.createElement('span');
-                        badge.className = 'refunded-badge';
-                        badge.textContent = `✔ Refunded ${formatTimestamp(lot.refunded_at)}`;
-                        row.append(qty, time, badge);
-                        refundedList.append(row);
-                    });
-                    refundedSection.append(refundedSummary, refundedList);
-                    details.append(refundedSection);
-                }
-
                 details.addEventListener('toggle', () => {
-                    summary.textContent = `${details.open ? 'Less' : 'More'} · ${activeCount} active lot${activeCount === 1 ? '' : 's'}`;
+                    summary.textContent = `${details.open ? 'Less' : 'More'} · ${totalActiveLots} active lot${totalActiveLots === 1 ? '' : 's'}`;
                 });
                 info.append(titleRow, details);
                 card.append(media, info);
@@ -631,10 +709,15 @@
             }
         }
 
+        document.getElementById('missingFilterBar').addEventListener('click', e => {
+            const btn = e.target.closest('.filter-btn');
+            if (btn) setFilter(btn.dataset.filter);
+        });
         refreshButton.addEventListener('click', loadMissingItems);
         searchInput.addEventListener('input', renderLots);
         document.addEventListener('cakes-missing-items:auth-changed', loadMissingItems);
         window.addEventListener('focus', loadMissingItems);
+        setFilter('active');
         loadMissingItems();
     </script>
 </body>

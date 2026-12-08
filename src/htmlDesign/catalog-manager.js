@@ -2320,7 +2320,8 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
                         name: item.name.trim(),
                         image_url: item.imageUrl,
                         quantity: item.quantity,
-                        price: item.price ?? 0
+                        price: item.price ?? 0,
+                        lot_type: item.lotType ?? 'missing'
                     }))
                 );
                 if (error) throw error;
@@ -2328,6 +2329,45 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
             } catch (error) {
                 console.error('Could not record missing items:', error);
                 reject(toStockError(error, 'Could not record missing items.'));
+            }
+        });
+
+        document.addEventListener('cakes-stock:record-damaged-items', async event => {
+            const { items, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Sign in with an authorized admin account to record damaged items.');
+                }
+                if (!Array.isArray(items) || !items.length || items.some(item =>
+                    !item
+                    || typeof item.productKey !== 'string'
+                    || !item.productKey.trim()
+                    || typeof item.name !== 'string'
+                    || !item.name.trim()
+                    || item.name.trim().length > 120
+                    || typeof item.imageUrl !== 'string'
+                    || !Number.isFinite(item.quantity)
+                    || item.quantity <= 0
+                )) {
+                    throw new Error('Add valid products and quantities to the cart before recording damaged items.');
+                }
+
+                const { error } = await supabase.from('cakes_missing_item_lots').insert(
+                    items.map(item => ({
+                        product_key: item.productKey,
+                        name: item.name.trim(),
+                        image_url: item.imageUrl,
+                        quantity: item.quantity,
+                        price: item.price ?? 0,
+                        lot_type: 'damaged'
+                    }))
+                );
+                if (error) throw error;
+                resolve({ recordedCount: items.length });
+            } catch (error) {
+                console.error('Could not record damaged items:', error);
+                reject(toStockError(error, 'Could not record damaged items.'));
             }
         });
     }
@@ -2345,7 +2385,7 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
                 for (let from = 0; ; from += pageSize) {
                     const { data, error } = await supabase
                         .from('cakes_missing_item_lots')
-                        .select('lot_id, product_key, name, image_url, quantity, price, refunded_at, recorded_at')
+                        .select('lot_id, product_key, name, image_url, quantity, price, lot_type, refunded_at, recorded_at')
                         .order('recorded_at', { ascending: false })
                         .order('lot_id', { ascending: false })
                         .range(from, from + pageSize - 1);
