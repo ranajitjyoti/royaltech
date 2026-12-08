@@ -183,6 +183,7 @@
             font-size: 0.98rem;
             line-height: 1.35;
             overflow-wrap: anywhere;
+            word-break: break-word;
         }
         .missing-total {
             flex: 0 0 auto;
@@ -310,6 +311,9 @@
             .missing-summary { gap: 10px; }
             .missing-summary-card { padding: 12px 14px; }
             .missing-summary-value { font-size: 1.2rem; }
+            .missing-card-title { flex-direction: column; align-items: flex-start; gap: 4px; }
+            .missing-card-title h2 { font-size: 0.85rem; }
+            .missing-total { font-size: 0.74rem; }
         }
         @media (max-width: 1000px) {
             .missing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -353,6 +357,92 @@
             color: #fff;
             border-color: #2e8b57;
         }
+        .date-range-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .date-range-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #668271;
+            white-space: nowrap;
+        }
+        .date-preset-group {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .date-preset-btn {
+            padding: 6px 13px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 999px;
+            background: #fff;
+            color: #4a7c5e;
+            font: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+        .date-preset-btn:hover { background: #e8f5ee; }
+        .date-preset-btn.active {
+            background: #1a3d2b;
+            color: #fff;
+            border-color: #1a3d2b;
+        }
+        .date-custom-inputs {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .date-custom-inputs[hidden] { display: none; }
+        .date-custom-inputs input[type="date"] {
+            padding: 6px 10px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 8px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.78rem;
+            outline-color: #2e8b57;
+            min-width: 0;
+            max-width: 150px;
+        }
+        .date-custom-inputs span {
+            font-size: 0.76rem;
+            color: #668271;
+            flex-shrink: 0;
+        }
+        .date-range-active-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #e8f5ee;
+            color: #1a6b3a;
+            font-size: 0.74rem;
+            font-weight: 600;
+        }
+        .date-range-clear {
+            background: none;
+            border: none;
+            color: #b42318;
+            font-size: 0.9rem;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        @media (max-width: 480px) {
+            .date-range-bar { gap: 6px; }
+            .date-preset-btn { padding: 5px 10px; font-size: 0.72rem; }
+            .date-custom-inputs input[type="date"] { max-width: 130px; font-size: 0.74rem; }
+        }
         @media (max-width: 360px) {
             .stock-hero-inner { flex-direction: column; }
             .missing-grid { grid-template-columns: 1fr; }
@@ -383,7 +473,6 @@
             <p class="missing-status" id="missingItemsStatus" role="status" aria-live="polite">Loading missing items…</p>
             <button class="refresh-button" id="refreshMissingItems" type="button">Refresh</button>
         </div>
-        <p class="missing-note">Each cart update creates a separate dated lot. Recording missing items does not change Current Stock; no expiry or age tracking is used.</p>
         <div class="missing-summary" id="missingSummary" hidden>
             <div class="missing-summary-card">
                 <h3>Total missing stock</h3>
@@ -406,6 +495,23 @@
             <button class="filter-btn" data-filter="refunded" type="button">Refunded</button>
             <button class="filter-btn" data-filter="all" type="button">All</button>
         </div>
+        <div class="date-range-bar" id="dateRangeBar">
+            <span class="date-range-label">Date:</span>
+            <div class="date-preset-group" role="group" aria-label="Date range presets">
+                <button class="date-preset-btn active" data-days="0" type="button">All time</button>
+                <button class="date-preset-btn" data-days="1" type="button">Today</button>
+                <button class="date-preset-btn" data-days="3" type="button">3 days</button>
+                <button class="date-preset-btn" data-days="7" type="button">7 days</button>
+                <button class="date-preset-btn" data-days="14" type="button">14 days</button>
+                <button class="date-preset-btn" data-days="30" type="button">30 days</button>
+                <button class="date-preset-btn" data-days="custom" type="button">Custom</button>
+            </div>
+            <div class="date-custom-inputs" id="dateCustomInputs" hidden>
+                <input type="date" id="dateFrom" aria-label="From date">
+                <span>to</span>
+                <input type="date" id="dateTo" aria-label="To date">
+            </div>
+        </div>
         <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
         <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
     </main>
@@ -426,9 +532,80 @@
         const summaryProducts = document.getElementById('summaryProducts');
         let lots = [];
         let currentFilter = 'active';
+        // dateRange: { days: number (0=all), from: Date|null, to: Date|null }
+        let dateRange = { days: 0, from: null, to: null };
 
         const LOT_TYPE_LABEL = { missing: '⚠️ Missing', damaged: '🔴 Damaged' };
         const LOT_TYPE_COLOR = { missing: '#684b0b', damaged: '#8b1a0b' };
+
+        // ── Date range helpers ──
+        function todayLocal() {
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function localDateStr(d) {
+            return d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+        }
+
+        function getActiveDateWindow() {
+            if (dateRange.days === 0) return null; // no filter
+            if (dateRange.days === 'custom') {
+                const from = dateRange.from ? new Date(dateRange.from) : null;
+                const to = dateRange.to ? new Date(dateRange.to) : null;
+                if (to) to.setHours(23, 59, 59, 999);
+                return { from, to };
+            }
+            const to = new Date(); to.setHours(23, 59, 59, 999);
+            const from = todayLocal();
+            from.setDate(from.getDate() - (dateRange.days - 1));
+            return { from, to };
+        }
+
+        function lotInWindow(lot, window) {
+            if (!window) return true;
+            // For active lots use recorded_at; for refunded lots also check refunded_at
+            const ts = Date.parse(lot.refunded_at || lot.recorded_at);
+            if (window.from && ts < window.from.getTime()) return false;
+            if (window.to && ts > window.to.getTime()) return false;
+            return true;
+        }
+
+        function setDatePreset(days) {
+            dateRange = { days, from: null, to: null };
+            document.querySelectorAll('.date-preset-btn').forEach(b =>
+                b.classList.toggle('active', b.dataset.days === String(days))
+            );
+            const customInputs = document.getElementById('dateCustomInputs');
+            customInputs.hidden = days !== 'custom';
+            if (days !== 'custom') renderLots();
+        }
+
+        document.getElementById('dateRangeBar').addEventListener('click', e => {
+            const btn = e.target.closest('.date-preset-btn');
+            if (!btn) return;
+            const val = btn.dataset.days === 'custom' ? 'custom' : Number(btn.dataset.days);
+            setDatePreset(val);
+        });
+
+        const dateFromInput = document.getElementById('dateFrom');
+        const dateToInput = document.getElementById('dateTo');
+
+        // default custom range: last 7 days
+        dateFromInput.value = localDateStr(new Date(Date.now() - 6 * 86400000));
+        dateToInput.value = localDateStr(new Date());
+
+        function onCustomDateChange() {
+            dateRange = {
+                days: 'custom',
+                from: dateFromInput.value || null,
+                to: dateToInput.value || null
+            };
+            renderLots();
+        }
+        dateFromInput.addEventListener('change', onCustomDateChange);
+        dateToInput.addEventListener('change', onCustomDateChange);
 
         function request(action) {
             return new Promise((resolve, reject) => {
@@ -542,10 +719,18 @@
 
         function renderLots() {
             const query = searchInput.value.trim().toLocaleLowerCase();
+            const dateWin = getActiveDateWindow();
             const products = new Map();
-            const filteredLots = currentFilter === 'all' ? lots
+            const statusLots = currentFilter === 'all' ? lots
                 : currentFilter === 'refunded' ? lots.filter(l => l.refunded_at)
                 : lots.filter(l => !l.refunded_at);
+            // apply date window: for active lots filter by recorded_at; for refunded by refunded_at
+            const filteredLots = dateWin ? statusLots.filter(l => {
+                const ts = Date.parse(l.refunded_at ? l.refunded_at : l.recorded_at);
+                if (dateWin.from && ts < dateWin.from.getTime()) return false;
+                if (dateWin.to && ts > dateWin.to.getTime()) return false;
+                return true;
+            }) : statusLots;
             filteredLots.forEach(lot => {
                 let p = products.get(lot.product_key);
                 if (!p) {

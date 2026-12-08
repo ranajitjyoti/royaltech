@@ -2373,6 +2373,7 @@
                 try {
                     await requestStockAction(isDamaged ? 'record-damaged-items' : 'record-missing-items', { items });
                     stockUpdateStatus.textContent = `Recorded ${items.length} cart item${items.length === 1 ? '' : 's'} as ${isDamaged ? 'damaged' : 'missing'} at the current time. Current Stock was not changed.`;
+                    window.location.href = './missing-items.html';
                 } catch (error) {
                     stockUpdateStatus.classList.add('error');
                     stockUpdateStatus.textContent = error instanceof Error
