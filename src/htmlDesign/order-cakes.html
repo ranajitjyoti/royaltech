@@ -619,6 +619,14 @@
         }
         .btn-add-stock:hover:not(:disabled) { background: #1e6b40; }
         .btn-add-stock:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-missing-items {
+            width: 100%; padding: 10px; margin-top: 8px;
+            background: #fff8e8; color: #684b0b;
+            border: 1px solid #d6bd18; border-radius: 10px;
+            font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        }
+        .btn-missing-items:hover:not(:disabled) { background: #fff0c2; }
+        .btn-missing-items:disabled { opacity: 0.55; cursor: not-allowed; }
         .stock-action-help { margin-top: 8px; color: #668271; font-size: 0.7rem; line-height: 1.45; }
         .stock-update-status { margin-top: 6px; color: #4a7c5e; font-size: 0.75rem; }
         .stock-update-status.error { color: #b42318; }
@@ -1018,10 +1026,11 @@
         <nav class="profile-menu-links" aria-label="Profile menu options">
             <a href="./cakes-admin.html">About Shop</a>
             <a href="./cakes-management.html?settings=1">App Settings</a>
+            <a href="./missing-items.html">Missing Items</a>
         </nav>
     </details>
 
-    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=stock-category-summary-20261206" aria-label="Current stock">
+    <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=missing-items-20261208" aria-label="Current stock">
         <span>Current stock</span>
         <span class="current-stock-alert" id="expiredStockAlert" hidden></span>
         <svg class="current-stock-snake" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true">
@@ -1718,9 +1727,11 @@
             <p class="stock-action-help">Update current stock sets selected quantities; Add new stock increases them. Unselected items stay unchanged.</p>
             <button class="btn-update-stock" id="updateStockButton" type="button" disabled>Update current stock</button>
             <button class="btn-add-stock" id="addStockButton" type="button" disabled>Add new stock</button>
+            <p class="stock-action-help">Record every cart item as a dated missing-item lot. This does not change Current Stock.</p>
+            <button class="btn-missing-items" id="recordMissingItemsButton" type="button" disabled>Update as missing items</button>
             <p class="stock-update-status" id="stockUpdateStatus" role="status" aria-live="polite"></p>
             <p class="stock-admin-help" id="stockAdminHelp">
-                Admin sign-in is optional. Sign in here to enable stock-management actions.
+                Authorized admin sign-in is required to update stock or record missing items.
             </p>
             <button class="stock-admin-login-toggle" id="stockAdminLoginToggle" type="button">Admin sign in</button>
             <form class="stock-admin-login" id="stockAdminLoginForm" hidden>
@@ -1752,7 +1763,7 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <script type="module" src="./catalog-manager.js?v=catalog-photo-sync-20261208"></script>
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
@@ -1812,6 +1823,7 @@
             const addMoreItemsButton = document.getElementById('addMoreItems');
             const updateStockButton = document.getElementById('updateStockButton');
             const addStockButton = document.getElementById('addStockButton');
+            const recordMissingItemsButton = document.getElementById('recordMissingItemsButton');
             const customItemDetails = document.getElementById('customItemDetails');
             const customItemForm = document.getElementById('customItemForm');
             const stockUpdateStatus = document.getElementById('stockUpdateStatus');
@@ -1952,7 +1964,7 @@
                     stockAdminSession.hidden = !isStockAdmin;
                     stockAdminLogout.hidden = !isStockAdmin;
                     if (isStockAdmin) stockAdminLoginForm.hidden = true;
-                    stockAdminHelp.textContent = 'Admin sign-in is optional. Sign in here to enable stock-management actions.';
+                    stockAdminHelp.textContent = 'Sign in with an authorized admin account to update stock or record missing items.';
                     syncDrawer();
                     if (isStockAdmin) {
                         refreshExpiredStockNotice();
@@ -2078,6 +2090,7 @@
                 addMoreItemsButton.disabled = !entries.length;
                 updateStockButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 addStockButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
+                recordMissingItemsButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 customItemDetails.hidden = !entries.length;
                 if (!entries.length) {
                     drawerItems.innerHTML = '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
@@ -2326,6 +2339,40 @@
 
             updateStockButton.addEventListener('click', () => runStockAction('replace'));
             addStockButton.addEventListener('click', () => runStockAction('add'));
+
+            async function runMissingItemsAction() {
+                const items = Object.entries(cartData)
+                    .filter(([, item]) => item.qty > 0)
+                    .map(([key, item]) => ({
+                        productKey: item.productKey || `order-cakes:${encodeURIComponent(getItemName(key, item).trim().replace(/\s+/g, ' ').toLocaleLowerCase())}`,
+                        name: getItemName(key, item),
+                        imageUrl: item.imgSrc || '',
+                        quantity: item.qty,
+                        price: item.price ?? 0
+                    }));
+                if (!items.length || isPublishingStock || !isStockAdmin) return;
+
+                isPublishingStock = true;
+                stockUpdateStatus.classList.remove('error');
+                stockUpdateStatus.textContent = 'Recording cart items as missing…';
+                recordMissingItemsButton.textContent = 'Recording…';
+                syncDrawer();
+                try {
+                    await requestStockAction('record-missing-items', { items });
+                    stockUpdateStatus.textContent = `Recorded ${items.length} cart item${items.length === 1 ? '' : 's'} as missing at the current time. Current Stock was not changed.`;
+                } catch (error) {
+                    stockUpdateStatus.classList.add('error');
+                    stockUpdateStatus.textContent = error instanceof Error
+                        ? `Could not record missing items: ${error.message}`
+                        : 'Could not record missing items.';
+                } finally {
+                    isPublishingStock = false;
+                    recordMissingItemsButton.textContent = 'Update as missing items';
+                    syncDrawer();
+                }
+            }
+
+            recordMissingItemsButton.addEventListener('click', runMissingItemsAction);
             window.setInterval(updateExpiredStockNotice, 1000);
             window.setInterval(refreshExpiredStockNotice, 30000);
             window.addEventListener('focus', refreshExpiredStockNotice);

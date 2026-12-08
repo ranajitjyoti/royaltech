@@ -2195,8 +2195,9 @@ function toStockError(error, fallback) {
 
 const isOrderCakesPage = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html');
 const isCurrentStockPage = location.pathname.toLocaleLowerCase().endsWith('/current-stock.html');
+const isMissingItemsPage = location.pathname.toLocaleLowerCase().endsWith('/missing-items.html');
 
-if (isOrderCakesPage || isCurrentStockPage) {
+if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
     async function hasStockAdminAccess() {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
@@ -2279,6 +2280,83 @@ if (isOrderCakesPage || isCurrentStockPage) {
                 resolve();
             } catch (error) {
                 reject(toStockError(error, 'Could not sign out.'));
+            }
+        });
+    }
+
+    if (isMissingItemsPage) {
+        supabase.auth.onAuthStateChange(() => {
+            window.setTimeout(() => {
+                document.dispatchEvent(new CustomEvent('cakes-missing-items:auth-changed'));
+            }, 0);
+        });
+    }
+
+    if (isOrderCakesPage) {
+        document.addEventListener('cakes-stock:record-missing-items', async event => {
+            const { items, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Sign in with an authorized admin account to record missing items.');
+                }
+                if (!Array.isArray(items) || !items.length || items.some(item =>
+                    !item
+                    || typeof item.productKey !== 'string'
+                    || !item.productKey.trim()
+                    || typeof item.name !== 'string'
+                    || !item.name.trim()
+                    || item.name.trim().length > 120
+                    || typeof item.imageUrl !== 'string'
+                    || !Number.isFinite(item.quantity)
+                    || item.quantity <= 0
+                )) {
+                    throw new Error('Add valid products and quantities to the cart before recording missing items.');
+                }
+
+                const { error } = await supabase.from('cakes_missing_item_lots').insert(
+                    items.map(item => ({
+                        product_key: item.productKey,
+                        name: item.name.trim(),
+                        image_url: item.imageUrl,
+                        quantity: item.quantity,
+                        price: item.price ?? 0
+                    }))
+                );
+                if (error) throw error;
+                resolve({ recordedCount: items.length });
+            } catch (error) {
+                console.error('Could not record missing items:', error);
+                reject(toStockError(error, 'Could not record missing items.'));
+            }
+        });
+    }
+
+    if (isMissingItemsPage) {
+        document.addEventListener('cakes-missing-items:load', async event => {
+            const { resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Sign in with an authorized admin account to view missing items.');
+                }
+                const lots = [];
+                const pageSize = 1000;
+                for (let from = 0; ; from += pageSize) {
+                    const { data, error } = await supabase
+                        .from('cakes_missing_item_lots')
+                        .select('lot_id, product_key, name, image_url, quantity, recorded_at')
+                        .order('recorded_at', { ascending: false })
+                        .order('lot_id', { ascending: false })
+                        .range(from, from + pageSize - 1);
+                    if (error) throw error;
+                    const pageLots = data ?? [];
+                    lots.push(...pageLots);
+                    if (pageLots.length < pageSize) break;
+                }
+                resolve({ lots });
+            } catch (error) {
+                reject(toStockError(error, 'Could not load missing items.'));
             }
         });
     }
@@ -2480,6 +2558,6 @@ if (isOrderCakesPage || isCurrentStockPage) {
 
 if (document.getElementById('catalog-manager')) {
     startAdmin();
-} else if (!isCurrentStockPage) {
+} else if (!isCurrentStockPage && !isMissingItemsPage) {
     applyCustomerCatalog().catch(err => console.error('Catalog error:', err));
 }

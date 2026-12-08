@@ -59,6 +59,7 @@
             max-width: 1200px;
             margin: 0 auto;
         }
+        .stock-hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
         .stock-hero h1 {
             margin: 0;
             font-size: clamp(1.45rem, 4vw, 2.4rem);
@@ -893,13 +894,16 @@
     <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
         <h1>Admin sign-in required</h1>
         <p>Sign in with an authorized admin account to access this page, then return here.</p>
-        <a href="./order-cakes.html?v=stock-category-summary-20261206" target="_blank" rel="noopener">Sign in on Order Cakes, then return here</a>
+        <a href="./order-cakes.html?v=missing-items-20261208" target="_blank" rel="noopener">Sign in on Order Cakes, then return here</a>
         <p id="stockPageAccessError" role="alert" hidden></p>
     </div>
     <header class="stock-hero">
         <div class="stock-hero-inner">
             <h1>Current Shop Stock</h1>
-            <a class="back-link" href="./order-cakes.html?v=stock-category-summary-20261206">Back to Order Cakes</a>
+            <nav class="stock-hero-links" aria-label="Page links">
+                <a class="back-link" href="./missing-items.html">Missing Items</a>
+                <a class="back-link" href="./order-cakes.html?v=missing-items-20261208">Order Cakes</a>
+            </nav>
         </div>
     </header>
 
@@ -913,7 +917,7 @@
         </div>
         <p class="stock-admin-help" id="stockAdminHelp" hidden>
             Updating or clearing stock requires an authorized admin sign-in.
-            <a href="./order-cakes.html?v=stock-category-summary-20261206" target="_blank" rel="noopener">Sign in on Order Cakes</a>, then return here.
+            <a href="./order-cakes.html?v=missing-items-20261208" target="_blank" rel="noopener">Sign in on Order Cakes</a>, then return here.
         </p>
         <section class="stock-age-overview" aria-label="Total current stock">
             <h2>Total current stock</h2>
@@ -982,7 +986,7 @@
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=catalog-photo-sync-20261208"></script>
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const DAY_MS = 24 * 60 * 60 * 1000;

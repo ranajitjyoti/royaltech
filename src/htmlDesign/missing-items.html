@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Missing Items | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            font-family: 'Poppins', sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 24px;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a {
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .stock-page-access-gate a:hover { background: #1e6b40; }
+        .stock-hero {
+            padding: 28px 4%;
+            background: linear-gradient(135deg, #144628, #2e8b57);
+            color: #fff;
+        }
+        .stock-hero-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .stock-hero h1 {
+            margin: 0;
+            font-size: clamp(1.45rem, 4vw, 2.4rem);
+            line-height: 1.2;
+        }
+        .hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
+        .back-link {
+            flex-shrink: 0;
+            padding: 9px 14px;
+            border: 1px solid rgba(255,255,255,0.65);
+            border-radius: 999px;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .back-link:hover { background: rgba(255,255,255,0.14); }
+        .missing-main {
+            width: 92%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px 0 56px;
+        }
+        .missing-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .missing-status { margin: 0; color: #4a7c5e; font-size: 0.86rem; }
+        .missing-status.error { color: #b42318; }
+        .refresh-button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .refresh-button:hover { background: #1e6b40; }
+        .refresh-button:disabled { opacity: 0.6; cursor: wait; }
+        .missing-note {
+            margin: 0 0 16px;
+            color: #668271;
+            font-size: 0.78rem;
+            line-height: 1.5;
+        }
+        .missing-search {
+            display: block;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto 20px;
+            padding: 12px 18px;
+            border: 1px solid #d5e7db;
+            border-radius: 999px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.9rem;
+            outline-color: #2e8b57;
+        }
+        .missing-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            align-items: start;
+            gap: 22px;
+        }
+        .missing-card {
+            min-width: 0;
+            overflow: hidden;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .missing-card-media {
+            height: 190px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
+        }
+        .missing-card-image {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .missing-card-placeholder {
+            display: grid;
+            place-items: center;
+            color: #4a7c5e;
+            font-size: 3rem;
+        }
+        .missing-card-info { padding: 14px; }
+        .missing-card-title {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .missing-card-title h2 {
+            min-width: 0;
+            margin: 0;
+            font-size: 0.98rem;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+        .missing-total {
+            flex: 0 0 auto;
+            color: #684b0b;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            background: #fff8e1;
+            border-radius: 6px;
+            padding: 2px 7px;
+            white-space: nowrap;
+        }
+        .missing-details { margin-top: 12px; border-top: 1px solid #e6efe9; }
+        .missing-details summary {
+            padding: 10px 0 2px;
+            color: #2e8b57;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .missing-lots { display: grid; gap: 8px; padding-top: 8px; }
+        .missing-lot {
+            display: grid;
+            gap: 2px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            background: #f7faf8;
+            font-size: 0.74rem;
+        }
+        .missing-lot strong { color: #1a3d2b; }
+        .missing-lot time { color: #668271; }
+        .delete-lot-btn {
+            margin-top: 6px;
+            align-self: flex-start;
+            padding: 4px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: #fde8e8;
+            color: #b42318;
+            font: inherit;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .delete-lot-btn:hover { background: #f9c0be; }
+        .delete-lot-btn:disabled { opacity: 0.5; cursor: wait; }
+        .missing-empty {
+            grid-column: 1 / -1;
+            margin: 0;
+            padding: 30px 18px;
+            border-radius: 12px;
+            background: #fff;
+            color: #668271;
+            text-align: center;
+        }
+        @media (max-width: 1000px) {
+            .missing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+        }
+        @media (max-width: 700px) {
+            .stock-hero-inner { align-items: flex-start; flex-direction: column; }
+            .missing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+            .missing-card-media { height: 160px; }
+            .missing-card-info { padding: 11px; }
+            .missing-card-title h2 { font-size: 0.88rem; }
+            .missing-total { font-size: 0.78rem; }
+        }
+        @media (max-width: 480px) {
+            .stock-hero { padding: 22px 4%; }
+            .missing-main { width: 95%; padding-top: 22px; }
+            .missing-grid { gap: 12px; }
+            .missing-card-media { height: 150px; }
+            .missing-card-info { padding: 10px 12px 14px; }
+        }
+        @media (max-width: 360px) {
+            .stock-hero-inner { flex-direction: column; }
+            .missing-grid { grid-template-columns: 1fr; }
+            .missing-card-media { height: 190px; }
+        }
+    </style>
+</head>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account on Order Cakes, then return here.</p>
+        <a href="./order-cakes.html" target="_blank" rel="noopener">Sign in on Order Cakes</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
+
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Missing Items</h1>
+            <nav class="hero-links" aria-label="Page links">
+                <a class="back-link" href="./current-stock.html">Current Stock</a>
+                <a class="back-link" href="./order-cakes.html">Order Cakes</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="missing-main">
+        <div class="missing-toolbar">
+            <p class="missing-status" id="missingItemsStatus" role="status" aria-live="polite">Loading missing items…</p>
+            <button class="refresh-button" id="refreshMissingItems" type="button">Refresh</button>
+        </div>
+        <p class="missing-note">Each cart update creates a separate dated lot. Recording missing items does not change Current Stock; no expiry or age tracking is used.</p>
+        <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
+        <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+        const supabase = createClient('https://flsfsjtyfrpdbhyauxeg.supabase.co', 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy');
+        const TABLE = 'cakes_missing_item_lots';
+
+        const status = document.getElementById('missingItemsStatus');
+        const refreshButton = document.getElementById('refreshMissingItems');
+        const searchInput = document.getElementById('missingItemsSearch');
+        const grid = document.getElementById('missingItemsGrid');
+        let lots = [];
+
+        function request(action) {
+            return new Promise((resolve, reject) => {
+                const timeout = window.setTimeout(() => {
+                    reject(new Error('Missing Items service did not respond. Refresh the page and try again.'));
+                }, 15000);
+                document.dispatchEvent(new CustomEvent(`cakes-missing-items:${action}`, {
+                    detail: {
+                        resolve(value) { window.clearTimeout(timeout); resolve(value); },
+                        reject(error) { window.clearTimeout(timeout); reject(error); }
+                    }
+                }));
+            });
+        }
+
+        function requestAccess() {
+            return new Promise((resolve, reject) => {
+                const timeout = window.setTimeout(() => {
+                    reject(new Error('Admin access check did not respond. Refresh the page and try again.'));
+                }, 15000);
+                document.dispatchEvent(new CustomEvent('cakes-stock:access', {
+                    detail: {
+                        resolve(value) { window.clearTimeout(timeout); resolve(value); },
+                        reject(error) { window.clearTimeout(timeout); reject(error); }
+                    }
+                }));
+            });
+        }
+
+        function formatQuantity(value) {
+            return Number(value).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+        }
+
+        function formatTimestamp(value) {
+            return new Date(value).toLocaleString('en-IN', {
+                dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'
+            });
+        }
+
+        function createPlaceholder() {
+            const el = document.createElement('div');
+            el.className = 'missing-card-image missing-card-placeholder';
+            el.setAttribute('aria-hidden', 'true');
+            el.textContent = '🎂';
+            return el;
+        }
+
+        function updateStatus() {
+            const productCount = new Set(lots.map(l => l.product_key)).size;
+            status.textContent = `${productCount} product${productCount === 1 ? '' : 's'} · ${lots.length} dated lot${lots.length === 1 ? '' : 's'}.`;
+        }
+
+        async function deleteLot(lotId, btn, card) {
+            if (!confirm('Delete this lot?')) return;
+            btn.disabled = true;
+            btn.textContent = 'Deleting…';
+            const { error } = await supabase.from(TABLE).delete().eq('lot_id', lotId);
+            if (error) {
+                btn.disabled = false;
+                btn.textContent = '✖ Delete lot';
+                alert('Could not delete: ' + error.message);
+                return;
+            }
+            lots = lots.filter(l => l.lot_id !== lotId);
+            updateStatus();
+            const remaining = lots.filter(l => l.product_key === card.dataset.productKey);
+            if (!remaining.length) { card.remove(); } else { renderLots(); }
+        }
+
+        function renderLots() {
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            const products = new Map();
+            lots.forEach(lot => {
+                let p = products.get(lot.product_key);
+                if (!p) {
+                    p = { name: lot.name, imageUrl: lot.image_url, lots: [], total: 0, totalAmount: 0 };
+                    products.set(lot.product_key, p);
+                }
+                if (!p.imageUrl && lot.image_url) p.imageUrl = lot.image_url;
+                p.lots.push(lot);
+                p.total += Number(lot.quantity);
+                p.totalAmount += Number(lot.quantity) * Number(lot.price || 0);
+            });
+
+            const visible = [...products.entries()]
+                .filter(([, p]) => p.name.toLocaleLowerCase().includes(query))
+                .sort((a, b) => a[1].name.localeCompare(b[1].name, 'en', { sensitivity: 'base' }));
+
+            if (!visible.length) {
+                const empty = document.createElement('p');
+                empty.className = 'missing-empty';
+                empty.textContent = products.size
+                    ? `No missing items match "${searchInput.value.trim()}".`
+                    : 'No missing item lots have been recorded yet.';
+                grid.replaceChildren(empty);
+                return;
+            }
+
+            const cards = visible.map(([productKey, product]) => {
+                const card = document.createElement('article');
+                card.className = 'missing-card';
+                card.dataset.productKey = productKey;
+
+                const media = document.createElement('div');
+                media.className = 'missing-card-media';
+                if (product.imageUrl) {
+                    const img = document.createElement('img');
+                    img.className = 'missing-card-image';
+                    img.src = product.imageUrl;
+                    img.alt = product.name;
+                    img.loading = 'lazy';
+                    img.addEventListener('error', () => img.replaceWith(createPlaceholder()), { once: true });
+                    media.append(img);
+                } else {
+                    media.append(createPlaceholder());
+                }
+
+                const info = document.createElement('div');
+                info.className = 'missing-card-info';
+
+                const titleRow = document.createElement('div');
+                titleRow.className = 'missing-card-title';
+                const nameEl = document.createElement('h2');
+                nameEl.textContent = product.name;
+                const totalEl = document.createElement('span');
+                totalEl.className = 'missing-total';
+                totalEl.title = 'Total amount missing';
+                totalEl.textContent = product.totalAmount > 0
+                    ? `₹ ${Number(product.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+                    : `📦 ${formatQuantity(product.total)}`;
+                titleRow.append(nameEl, totalEl);
+
+                const details = document.createElement('details');
+                details.className = 'missing-details';
+                const summary = document.createElement('summary');
+                const lotCount = product.lots.length;
+                summary.textContent = `More · ${lotCount} lot${lotCount === 1 ? '' : 's'}`;
+                const lotList = document.createElement('div');
+                lotList.className = 'missing-lots';
+
+                product.lots.forEach(lot => {
+                    const row = document.createElement('div');
+                    row.className = 'missing-lot';
+                    const qty = document.createElement('strong');
+                    qty.textContent = `${formatQuantity(lot.quantity)} in this lot`;
+                    const time = document.createElement('time');
+                    time.dateTime = lot.recorded_at;
+                    time.textContent = `Recorded ${formatTimestamp(lot.recorded_at)}`;
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'delete-lot-btn';
+                    delBtn.type = 'button';
+                    delBtn.textContent = '✖ Delete lot';
+                    delBtn.addEventListener('click', () => deleteLot(lot.lot_id, delBtn, card));
+                    row.append(qty, time, delBtn);
+                    lotList.append(row);
+                });
+
+                details.append(summary, lotList);
+                details.addEventListener('toggle', () => {
+                    summary.textContent = `${details.open ? 'Less' : 'More'} · ${lotCount} lot${lotCount === 1 ? '' : 's'}`;
+                });
+                info.append(titleRow, details);
+                card.append(media, info);
+                return card;
+            });
+            grid.replaceChildren(...cards);
+        }
+
+        async function loadMissingItems() {
+            refreshButton.disabled = true;
+            status.classList.remove('error');
+            status.textContent = 'Loading missing items…';
+            try {
+                if (!await requestAccess()) {
+                    status.textContent = 'Sign in with an authorized admin account on Order Cakes to view missing items.';
+                    return;
+                }
+                const result = await request('load');
+                if (!Array.isArray(result?.lots) || result.lots.some(lot =>
+                    !lot
+                    || typeof lot.product_key !== 'string'
+                    || typeof lot.name !== 'string'
+                    || typeof lot.image_url !== 'string'
+                    || !Number.isFinite(Number(lot.quantity))
+                    || Number(lot.quantity) <= 0
+                    || !Number.isFinite(Date.parse(lot.recorded_at))
+                )) {
+                    throw new Error('Missing Items returned invalid lot data.');
+                }
+                lots = result.lots;
+                renderLots();
+                updateStatus();
+            } catch (error) {
+                status.classList.add('error');
+                status.textContent = `Could not load Missing Items: ${error instanceof Error ? error.message : 'Unknown error'}. Apply supabase-cakes-missing-items.sql before first use.`;
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        refreshButton.addEventListener('click', loadMissingItems);
+        searchInput.addEventListener('input', renderLots);
+        document.addEventListener('cakes-missing-items:auth-changed', loadMissingItems);
+        window.addEventListener('focus', loadMissingItems);
+        loadMissingItems();
+    </script>
+</body>
+</html>
