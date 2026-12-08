@@ -1620,6 +1620,7 @@ async function startAdmin() {
         canEdit = Boolean(session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLocaleLowerCase()));
         loginForm.hidden = canEdit;
         adminPanel.hidden = !canEdit;
+        document.getElementById('catalog-manager').classList.toggle('admin-signed-in', canEdit);
         if (canEdit) {
             if (appSettingsRequested && !appSettingsOpened) {
                 appSettingsOpened = true;
