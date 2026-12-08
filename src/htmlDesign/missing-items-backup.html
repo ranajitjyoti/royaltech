@@ -1,0 +1,910 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Missing Items | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            font-family: 'Poppins', sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 24px;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a {
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .stock-page-access-gate a:hover { background: #1e6b40; }
+        .stock-hero {
+            padding: 28px 4%;
+            background: linear-gradient(135deg, #144628, #2e8b57);
+            color: #fff;
+        }
+        .stock-hero-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .stock-hero h1 {
+            margin: 0;
+            font-size: clamp(1.45rem, 4vw, 2.4rem);
+            line-height: 1.2;
+        }
+        .hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
+        .back-link {
+            flex-shrink: 0;
+            padding: 9px 14px;
+            border: 1px solid rgba(255,255,255,0.65);
+            border-radius: 999px;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .back-link:hover { background: rgba(255,255,255,0.14); }
+        .missing-main {
+            width: 92%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px 0 56px;
+        }
+        .missing-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .missing-status { margin: 0; color: #4a7c5e; font-size: 0.86rem; }
+        .missing-status.error { color: #b42318; }
+        .refresh-button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .refresh-button:hover { background: #1e6b40; }
+        .refresh-button:disabled { opacity: 0.6; cursor: wait; }
+        .missing-note {
+            margin: 0 0 16px;
+            color: #668271;
+            font-size: 0.78rem;
+            line-height: 1.5;
+        }
+        .missing-search {
+            display: block;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto 20px;
+            padding: 12px 18px;
+            border: 1px solid #d5e7db;
+            border-radius: 999px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.9rem;
+            outline-color: #2e8b57;
+        }
+        .missing-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            align-items: start;
+            gap: 22px;
+        }
+        .missing-card {
+            min-width: 0;
+            overflow: hidden;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .missing-card-media {
+            height: 190px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
+        }
+        .missing-card-image {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .missing-card-placeholder {
+            display: grid;
+            place-items: center;
+            color: #4a7c5e;
+            font-size: 3rem;
+        }
+        .missing-card-media { position: relative; }
+        .missing-qty-badge {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(26,61,43,0.82);
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+        }
+        .missing-card-info { padding: 14px; }
+        .missing-card-title {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .missing-card-title h2 {
+            min-width: 0;
+            margin: 0;
+            font-size: 0.98rem;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .missing-total {
+            flex: 0 0 auto;
+            color: #684b0b;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            background: #fff8e1;
+            border-radius: 6px;
+            padding: 2px 7px;
+            white-space: nowrap;
+        }
+        .missing-details { margin-top: 12px; border-top: 1px solid #e6efe9; }
+        .missing-details summary {
+            padding: 10px 0 2px;
+            color: #2e8b57;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .missing-lots { display: grid; gap: 8px; padding-top: 8px; }
+        .missing-lot {
+            display: grid;
+            gap: 2px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            background: #f7faf8;
+            font-size: 0.74rem;
+        }
+        .missing-lot strong { color: #1a3d2b; }
+        .missing-lot time { color: #668271; }
+        .missing-lot.is-refunded { background: #f0f7f3; opacity: 0.72; }
+        .missing-lot.is-refunded strong { color: #4a7c5e; text-decoration: line-through; }
+        .refund-lot-btn {
+            margin-top: 6px;
+            align-self: flex-start;
+            padding: 4px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: #e8f5ee;
+            color: #1a6b3a;
+            font: inherit;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .refund-lot-btn:hover { background: #c8e6d2; }
+        .refund-lot-btn:disabled { opacity: 0.5; cursor: wait; }
+        .refunded-badge {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 7px;
+            border-radius: 5px;
+            background: #e8f5ee;
+            color: #2e8b57;
+            font-size: 0.68rem;
+            font-weight: 700;
+        }
+        .missing-refunded-section { margin-top: 10px; border-top: 1px dashed #c8e6d2; }
+        .missing-refunded-section > summary {
+            padding: 8px 0 2px;
+            color: #4a7c5e;
+            font-size: 0.74rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .lot-type-section { margin-top: 10px; border-top: 1px solid #e6efe9; }
+        .lot-type-section > summary {
+            padding: 8px 0 2px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lot-type-section.type-missing > summary { color: #684b0b; }
+        .lot-type-section.type-damaged > summary { color: #8b1a0b; }
+        .missing-lot.type-damaged { background: #fff5f4; }
+        .missing-lot.type-damaged strong { color: #8b1a0b; }
+        .missing-empty {
+            grid-column: 1 / -1;
+            margin: 0;
+            padding: 30px 18px;
+            border-radius: 12px;
+            background: #fff;
+            color: #668271;
+            text-align: center;
+        }
+        .missing-summary {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .missing-summary-card {
+            flex: 1;
+            min-width: 140px;
+            padding: 16px 20px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+        }
+        .missing-summary-card h3 {
+            margin: 0 0 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #668271;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .missing-summary-value {
+            display: block;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #1a3d2b;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+        .missing-summary-sub {
+            display: block;
+            margin-top: 3px;
+            font-size: 0.72rem;
+            color: #668271;
+        }
+        @media (max-width: 480px) {
+            .missing-summary { gap: 10px; }
+            .missing-summary-card { padding: 12px 14px; }
+            .missing-summary-value { font-size: 1.2rem; }
+            .missing-card-title { flex-direction: column; align-items: flex-start; gap: 4px; }
+            .missing-card-title h2 { font-size: 0.85rem; }
+            .missing-total { font-size: 0.74rem; }
+        }
+        @media (max-width: 1000px) {
+            .missing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+        }
+        @media (max-width: 700px) {
+            .stock-hero-inner { align-items: flex-start; flex-direction: column; }
+            .missing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+            .missing-card-media { height: 160px; }
+            .missing-card-info { padding: 11px; }
+            .missing-card-title h2 { font-size: 0.88rem; }
+            .missing-total { font-size: 0.78rem; }
+        }
+        @media (max-width: 480px) {
+            .stock-hero { padding: 22px 4%; }
+            .missing-main { width: 95%; padding-top: 22px; }
+            .missing-grid { gap: 12px; }
+            .missing-card-media { height: 150px; }
+            .missing-card-info { padding: 10px 12px 14px; }
+        }
+        .missing-filter-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 7px 16px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 999px;
+            background: #fff;
+            color: #4a7c5e;
+            font: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .filter-btn:hover { background: #e8f5ee; }
+        .filter-btn.active {
+            background: #2e8b57;
+            color: #fff;
+            border-color: #2e8b57;
+        }
+        .date-range-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .date-range-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #668271;
+            white-space: nowrap;
+        }
+        .date-preset-group {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .date-preset-btn {
+            padding: 6px 13px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 999px;
+            background: #fff;
+            color: #4a7c5e;
+            font: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+        .date-preset-btn:hover { background: #e8f5ee; }
+        .date-preset-btn.active {
+            background: #1a3d2b;
+            color: #fff;
+            border-color: #1a3d2b;
+        }
+        .date-custom-inputs {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .date-custom-inputs[hidden] { display: none; }
+        .date-custom-inputs input[type="date"] {
+            padding: 6px 10px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 8px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.78rem;
+            outline-color: #2e8b57;
+            min-width: 0;
+            max-width: 150px;
+        }
+        .date-custom-inputs span {
+            font-size: 0.76rem;
+            color: #668271;
+            flex-shrink: 0;
+        }
+        .date-range-active-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #e8f5ee;
+            color: #1a6b3a;
+            font-size: 0.74rem;
+            font-weight: 600;
+        }
+        .date-range-clear {
+            background: none;
+            border: none;
+            color: #b42318;
+            font-size: 0.9rem;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        @media (max-width: 480px) {
+            .date-range-bar { gap: 6px; }
+            .date-preset-btn { padding: 5px 10px; font-size: 0.72rem; }
+            .date-custom-inputs input[type="date"] { max-width: 130px; font-size: 0.74rem; }
+        }
+        @media (max-width: 360px) {
+            .stock-hero-inner { flex-direction: column; }
+            .missing-grid { grid-template-columns: 1fr; }
+            .missing-card-media { height: 190px; }
+        }
+    </style>
+</head>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account on Order Cakes, then return here.</p>
+        <a href="./order-cakes.html" target="_blank" rel="noopener">Sign in on Order Cakes</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
+
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Missing Items</h1>
+            <nav class="hero-links" aria-label="Page links">
+                <a class="back-link" href="./current-stock.html">Current Stock</a>
+                <a class="back-link" href="./order-cakes.html">Order Cakes</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="missing-main">
+        <div class="missing-toolbar">
+            <p class="missing-status" id="missingItemsStatus" role="status" aria-live="polite">Loading missing items…</p>
+            <button class="refresh-button" id="refreshMissingItems" type="button">Refresh</button>
+        </div>
+        <div class="missing-summary" id="missingSummary" hidden>
+            <div class="missing-summary-card">
+                <h3>Total missing stock</h3>
+                <strong class="missing-summary-value" id="summaryAmount">₹ 0</strong>
+                <span class="missing-summary-sub">Items with price data</span>
+            </div>
+            <div class="missing-summary-card">
+                <h3>Total quantity</h3>
+                <strong class="missing-summary-value" id="summaryQty">0</strong>
+                <span class="missing-summary-sub">All recorded lots</span>
+            </div>
+            <div class="missing-summary-card">
+                <h3>Products</h3>
+                <strong class="missing-summary-value" id="summaryProducts">0</strong>
+                <span class="missing-summary-sub">Unique items missing</span>
+            </div>
+        </div>
+        <div class="missing-filter-bar" id="missingFilterBar" role="group" aria-label="Filter lots">
+            <button class="filter-btn" data-filter="active" type="button">Active</button>
+            <button class="filter-btn" data-filter="refunded" type="button">Refunded</button>
+            <button class="filter-btn" data-filter="all" type="button">All</button>
+        </div>
+        <div class="date-range-bar" id="dateRangeBar">
+            <span class="date-range-label">Date:</span>
+            <div class="date-preset-group" role="group" aria-label="Date range presets">
+                <button class="date-preset-btn active" data-days="0" type="button">All time</button>
+                <button class="date-preset-btn" data-days="1" type="button">Today</button>
+                <button class="date-preset-btn" data-days="3" type="button">3 days</button>
+                <button class="date-preset-btn" data-days="7" type="button">7 days</button>
+                <button class="date-preset-btn" data-days="14" type="button">14 days</button>
+                <button class="date-preset-btn" data-days="30" type="button">30 days</button>
+                <button class="date-preset-btn" data-days="custom" type="button">Custom</button>
+            </div>
+            <div class="date-custom-inputs" id="dateCustomInputs" hidden>
+                <input type="date" id="dateFrom" aria-label="From date">
+                <span>to</span>
+                <input type="date" id="dateTo" aria-label="To date">
+            </div>
+        </div>
+        <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
+        <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+        const supabase = createClient('https://flsfsjtyfrpdbhyauxeg.supabase.co', 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy');
+        const TABLE = 'cakes_missing_item_lots';
+
+        const status = document.getElementById('missingItemsStatus');
+        const refreshButton = document.getElementById('refreshMissingItems');
+        const searchInput = document.getElementById('missingItemsSearch');
+        const grid = document.getElementById('missingItemsGrid');
+        const missingSummary = document.getElementById('missingSummary');
+        const summaryAmount = document.getElementById('summaryAmount');
+        const summaryQty = document.getElementById('summaryQty');
+        const summaryProducts = document.getElementById('summaryProducts');
+        let lots = [];
+        let currentFilter = 'active';
+        // dateRange: { days: number (0=all), from: Date|null, to: Date|null }
+        let dateRange = { days: 0, from: null, to: null };
+
+        const LOT_TYPE_LABEL = { missing: '⚠️ Missing', damaged: '🔴 Damaged' };
+        const LOT_TYPE_COLOR = { missing: '#684b0b', damaged: '#8b1a0b' };
+
+        // ── Date range helpers ──
+        function todayLocal() {
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function localDateStr(d) {
+            return d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+        }
+
+        function getActiveDateWindow() {
+            if (dateRange.days === 0) return null; // no filter
+            if (dateRange.days === 'custom') {
+                const from = dateRange.from ? new Date(dateRange.from) : null;
+                const to = dateRange.to ? new Date(dateRange.to) : null;
+                if (to) to.setHours(23, 59, 59, 999);
+                return { from, to };
+            }
+            const to = new Date(); to.setHours(23, 59, 59, 999);
+            const from = todayLocal();
+            from.setDate(from.getDate() - (dateRange.days - 1));
+            return { from, to };
+        }
+
+        function lotInWindow(lot, window) {
+            if (!window) return true;
+            // For active lots use recorded_at; for refunded lots also check refunded_at
+            const ts = Date.parse(lot.refunded_at || lot.recorded_at);
+            if (window.from && ts < window.from.getTime()) return false;
+            if (window.to && ts > window.to.getTime()) return false;
+            return true;
+        }
+
+        function setDatePreset(days) {
+            dateRange = { days, from: null, to: null };
+            document.querySelectorAll('.date-preset-btn').forEach(b =>
+                b.classList.toggle('active', b.dataset.days === String(days))
+            );
+            const customInputs = document.getElementById('dateCustomInputs');
+            customInputs.hidden = days !== 'custom';
+            if (days !== 'custom') renderLots();
+        }
+
+        document.getElementById('dateRangeBar').addEventListener('click', e => {
+            const btn = e.target.closest('.date-preset-btn');
+            if (!btn) return;
+            const val = btn.dataset.days === 'custom' ? 'custom' : Number(btn.dataset.days);
+            setDatePreset(val);
+        });
+
+        const dateFromInput = document.getElementById('dateFrom');
+        const dateToInput = document.getElementById('dateTo');
+
+        // default custom range: last 7 days
+        dateFromInput.value = localDateStr(new Date(Date.now() - 6 * 86400000));
+        dateToInput.value = localDateStr(new Date());
+
+        function onCustomDateChange() {
+            dateRange = {
+                days: 'custom',
+                from: dateFromInput.value || null,
+                to: dateToInput.value || null
+            };
+            renderLots();
+        }
+        dateFromInput.addEventListener('change', onCustomDateChange);
+        dateToInput.addEventListener('change', onCustomDateChange);
+
+        function request(action) {
+            return new Promise((resolve, reject) => {
+                const timeout = window.setTimeout(() => {
+                    reject(new Error('Missing Items service did not respond. Refresh the page and try again.'));
+                }, 15000);
+                document.dispatchEvent(new CustomEvent(`cakes-missing-items:${action}`, {
+                    detail: {
+                        resolve(value) { window.clearTimeout(timeout); resolve(value); },
+                        reject(error) { window.clearTimeout(timeout); reject(error); }
+                    }
+                }));
+            });
+        }
+
+        function requestAccess() {
+            return new Promise((resolve, reject) => {
+                const timeout = window.setTimeout(() => {
+                    reject(new Error('Admin access check did not respond. Refresh the page and try again.'));
+                }, 15000);
+                document.dispatchEvent(new CustomEvent('cakes-stock:access', {
+                    detail: {
+                        resolve(value) { window.clearTimeout(timeout); resolve(value); },
+                        reject(error) { window.clearTimeout(timeout); reject(error); }
+                    }
+                }));
+            });
+        }
+
+        function formatQuantity(value) {
+            return Number(value).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+        }
+
+        function formatTimestamp(value) {
+            return new Date(value).toLocaleString('en-IN', {
+                dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'
+            });
+        }
+
+        function createPlaceholder() {
+            const el = document.createElement('div');
+            el.className = 'missing-card-image missing-card-placeholder';
+            el.setAttribute('aria-hidden', 'true');
+            el.textContent = '🎂';
+            return el;
+        }
+
+        function updateStatus() {
+            const activeLots = lots.filter(l => !l.refunded_at);
+            const productCount = new Set(activeLots.map(l => l.product_key)).size;
+            const totalLots = activeLots.length;
+            status.textContent = `${productCount} product${productCount === 1 ? '' : 's'} · ${totalLots} active lot${totalLots === 1 ? '' : 's'}.`;
+            const totalQty = activeLots.reduce((s, l) => s + Number(l.quantity), 0);
+            const totalAmount = activeLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+            summaryAmount.textContent = `₹ ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+            summaryQty.textContent = totalQty.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+            summaryProducts.textContent = productCount;
+            missingSummary.hidden = !lots.length;
+        }
+
+        async function refundLot(lotId, btn) {
+            if (!confirm('Mark this lot as refunded? It will no longer count as missing stock.')) return;
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            const { error } = await supabase.from(TABLE).update({ refunded_at: new Date().toISOString() }).eq('lot_id', lotId);
+            if (error) {
+                btn.disabled = false;
+                btn.textContent = '✔ Mark Refunded';
+                alert('Could not mark as refunded: ' + error.message);
+                return;
+            }
+            lots = lots.map(l => l.lot_id === lotId ? { ...l, refunded_at: new Date().toISOString() } : l);
+            updateStatus();
+            renderLots();
+        }
+
+        function setFilter(f) {
+            currentFilter = f;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === f);
+            });
+            renderLots();
+        }
+
+        function buildLotRow(lot) {
+            const isRefunded = Boolean(lot.refunded_at);
+            const lotType = lot.lot_type || 'missing';
+            const row = document.createElement('div');
+            row.className = 'missing-lot' + (isRefunded ? ' is-refunded' : '') + (lotType === 'damaged' ? ' type-damaged' : '');
+            const qty = document.createElement('strong');
+            qty.textContent = `${formatQuantity(lot.quantity)} in this lot${lot.price > 0 ? ` · ₹ ${Number(lot.quantity * lot.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`;
+            const time = document.createElement('time');
+            time.dateTime = lot.recorded_at;
+            time.textContent = `Recorded ${formatTimestamp(lot.recorded_at)}`;
+            row.append(qty, time);
+            if (isRefunded) {
+                const badge = document.createElement('span');
+                badge.className = 'refunded-badge';
+                badge.textContent = `✔ Refunded ${formatTimestamp(lot.refunded_at)}`;
+                row.append(badge);
+            } else {
+                const refundBtn = document.createElement('button');
+                refundBtn.className = 'refund-lot-btn';
+                refundBtn.type = 'button';
+                refundBtn.textContent = '✔ Mark Refunded';
+                refundBtn.addEventListener('click', () => refundLot(lot.lot_id, refundBtn));
+                row.append(refundBtn);
+            }
+            return row;
+        }
+
+        function renderLots() {
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            const dateWin = getActiveDateWindow();
+            const products = new Map();
+            const statusLots = currentFilter === 'all' ? lots
+                : currentFilter === 'refunded' ? lots.filter(l => l.refunded_at)
+                : lots.filter(l => !l.refunded_at);
+            // apply date window: for active lots filter by recorded_at; for refunded by refunded_at
+            const filteredLots = dateWin ? statusLots.filter(l => {
+                const ts = Date.parse(l.refunded_at ? l.refunded_at : l.recorded_at);
+                if (dateWin.from && ts < dateWin.from.getTime()) return false;
+                if (dateWin.to && ts > dateWin.to.getTime()) return false;
+                return true;
+            }) : statusLots;
+            filteredLots.forEach(lot => {
+                let p = products.get(lot.product_key);
+                if (!p) {
+                    // lotsByType: Map<lotType, { active: [], refunded: [] }>
+                    p = { name: lot.name, imageUrl: lot.image_url, lotsByType: new Map(), total: 0, totalAmount: 0 };
+                    products.set(lot.product_key, p);
+                }
+                if (!p.imageUrl && lot.image_url) p.imageUrl = lot.image_url;
+                const lotType = lot.lot_type || 'missing';
+                if (!p.lotsByType.has(lotType)) p.lotsByType.set(lotType, { active: [], refunded: [] });
+                const bucket = p.lotsByType.get(lotType);
+                if (lot.refunded_at) {
+                    bucket.refunded.push(lot);
+                } else {
+                    bucket.active.push(lot);
+                    p.total += Number(lot.quantity);
+                    p.totalAmount += Number(lot.quantity) * Number(lot.price || 0);
+                }
+            });
+
+            const visible = [...products.entries()]
+                .filter(([, p]) => p.name.toLocaleLowerCase().includes(query))
+                .sort((a, b) => a[1].name.localeCompare(b[1].name, 'en', { sensitivity: 'base' }));
+
+            if (!visible.length) {
+                const empty = document.createElement('p');
+                empty.className = 'missing-empty';
+                empty.textContent = products.size
+                    ? `No items match "${searchInput.value.trim()}".`
+                    : 'No lots have been recorded yet.';
+                grid.replaceChildren(empty);
+                return;
+            }
+
+            const cards = visible.map(([productKey, product]) => {
+                const card = document.createElement('article');
+                card.className = 'missing-card';
+                card.dataset.productKey = productKey;
+
+                // — media
+                const media = document.createElement('div');
+                media.className = 'missing-card-media';
+                if (product.imageUrl) {
+                    const img = document.createElement('img');
+                    img.className = 'missing-card-image';
+                    img.src = product.imageUrl;
+                    img.alt = product.name;
+                    img.loading = 'lazy';
+                    img.addEventListener('error', () => img.replaceWith(createPlaceholder()), { once: true });
+                    media.append(img);
+                } else {
+                    media.append(createPlaceholder());
+                }
+                const qtyBadge = document.createElement('span');
+                qtyBadge.className = 'missing-qty-badge';
+                qtyBadge.textContent = `📦 ${formatQuantity(product.total)}`;
+                media.append(qtyBadge);
+
+                // — info
+                const info = document.createElement('div');
+                info.className = 'missing-card-info';
+
+                const titleRow = document.createElement('div');
+                titleRow.className = 'missing-card-title';
+                const nameEl = document.createElement('h2');
+                nameEl.textContent = product.name;
+                const totalEl = document.createElement('span');
+                totalEl.className = 'missing-total';
+                totalEl.title = 'Active total';
+                const allRefunded = [...product.lotsByType.values()].every(b => b.active.length === 0);
+                if (allRefunded) {
+                    totalEl.textContent = '✔ All refunded';
+                    totalEl.style.cssText = 'background:#e8f5ee;color:#2e8b57;';
+                } else {
+                    totalEl.textContent = product.totalAmount > 0
+                        ? `₹ ${Number(product.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+                        : `📦 ${formatQuantity(product.total)}`;
+                }
+                titleRow.append(nameEl, totalEl);
+
+                // — details wrapper
+                const details = document.createElement('details');
+                details.className = 'missing-details';
+                const summary = document.createElement('summary');
+                const totalActiveLots = [...product.lotsByType.values()].reduce((s, b) => s + b.active.length, 0);
+                summary.textContent = `More · ${totalActiveLots} active lot${totalActiveLots === 1 ? '' : 's'}`;
+                details.append(summary);
+
+                // — one collapsible section per lot_type
+                const TYPE_ORDER = ['missing', 'damaged'];
+                const allTypes = [...new Set([...TYPE_ORDER, ...product.lotsByType.keys()])];
+                allTypes.forEach(lotType => {
+                    const bucket = product.lotsByType.get(lotType);
+                    if (!bucket || (bucket.active.length === 0 && bucket.refunded.length === 0)) return;
+
+                    const typeSection = document.createElement('details');
+                    typeSection.className = `lot-type-section type-${lotType}`;
+                    typeSection.open = true;
+                    const typeSummary = document.createElement('summary');
+                    typeSummary.textContent = `${LOT_TYPE_LABEL[lotType] || lotType} · ${bucket.active.length} active`;
+                    const lotList = document.createElement('div');
+                    lotList.className = 'missing-lots';
+                    bucket.active.forEach(lot => lotList.append(buildLotRow(lot)));
+                    typeSection.append(typeSummary, lotList);
+
+                    // refunded sub-section
+                    if (bucket.refunded.length > 0) {
+                        const refSec = document.createElement('details');
+                        refSec.className = 'missing-refunded-section';
+                        const refSum = document.createElement('summary');
+                        refSum.textContent = `✔ ${bucket.refunded.length} refunded`;
+                        const refList = document.createElement('div');
+                        refList.className = 'missing-lots';
+                        bucket.refunded.forEach(lot => refList.append(buildLotRow(lot)));
+                        refSec.append(refSum, refList);
+                        typeSection.append(refSec);
+                    }
+
+                    details.append(typeSection);
+                });
+
+                details.addEventListener('toggle', () => {
+                    summary.textContent = `${details.open ? 'Less' : 'More'} · ${totalActiveLots} active lot${totalActiveLots === 1 ? '' : 's'}`;
+                });
+                info.append(titleRow, details);
+                card.append(media, info);
+                return card;
+            });
+            grid.replaceChildren(...cards);
+        }
+
+        async function loadMissingItems() {
+            refreshButton.disabled = true;
+            status.classList.remove('error');
+            status.textContent = 'Loading missing items…';
+            try {
+                if (!await requestAccess()) {
+                    status.textContent = 'Sign in with an authorized admin account on Order Cakes to view missing items.';
+                    return;
+                }
+                const result = await request('load');
+                if (!Array.isArray(result?.lots) || result.lots.some(lot =>
+                    !lot
+                    || typeof lot.product_key !== 'string'
+                    || typeof lot.name !== 'string'
+                    || typeof lot.image_url !== 'string'
+                    || !Number.isFinite(Number(lot.quantity))
+                    || Number(lot.quantity) <= 0
+                    || !Number.isFinite(Date.parse(lot.recorded_at))
+                )) {
+                    throw new Error('Missing Items returned invalid lot data.');
+                }
+                lots = result.lots;
+                renderLots();
+                updateStatus();
+            } catch (error) {
+                status.classList.add('error');
+                status.textContent = `Could not load Missing Items: ${error instanceof Error ? error.message : 'Unknown error'}. Apply supabase-cakes-missing-items.sql before first use.`;
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        document.getElementById('missingFilterBar').addEventListener('click', e => {
+            const btn = e.target.closest('.filter-btn');
+            if (btn) setFilter(btn.dataset.filter);
+        });
+        refreshButton.addEventListener('click', loadMissingItems);
+        searchInput.addEventListener('input', renderLots);
+        document.addEventListener('cakes-missing-items:auth-changed', loadMissingItems);
+        window.addEventListener('focus', loadMissingItems);
+        setFilter('active');
+        loadMissingItems();
+    </script>
+</body>
+</html>
+

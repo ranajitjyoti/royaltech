@@ -285,6 +285,24 @@
             background: #fff;
             box-shadow: 0 2px 10px rgba(0,0,0,0.07);
         }
+        .summary-card-expandable { cursor: pointer; }
+        .summary-card-expandable > summary { list-style: none; display: block; cursor: pointer; }
+        .summary-card-expandable > summary::-webkit-details-marker { display: none; }
+        .summary-card-expandable > summary h3::after { content: ' \25be'; font-size: 0.7em; color: #4a7c5e; }
+        .summary-card-expandable[open] > summary h3::after { content: ' \25b4'; }
+        .summary-wa-panel { margin-top: 12px; border-top: 1px solid #e6efe9; padding-top: 10px; }
+        .summary-wa-desc { margin: 0 0 10px; font-size: 0.74rem; color: #668271; line-height: 1.6; white-space: pre-wrap; }
+        .summary-wa-btn {
+            display: inline-block;
+            padding: 9px 16px;
+            border-radius: 8px;
+            background: #25d366;
+            color: #fff;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .summary-wa-btn:hover { background: #1ebe5a; }
         .missing-summary-card h3 {
             margin: 0 0 6px;
             font-size: 0.72rem;
@@ -474,11 +492,17 @@
             <button class="refresh-button" id="refreshMissingItems" type="button">Refresh</button>
         </div>
         <div class="missing-summary" id="missingSummary" hidden>
-            <div class="missing-summary-card">
-                <h3>Total missing stock</h3>
-                <strong class="missing-summary-value" id="summaryAmount">₹ 0</strong>
-                <span class="missing-summary-sub">Items with price data</span>
-            </div>
+            <details class="missing-summary-card summary-card-expandable" id="summaryAmountCard">
+                <summary>
+                    <h3>Total missing stock</h3>
+                    <strong class="missing-summary-value" id="summaryAmount">&#8377; 0</strong>
+                    <span class="missing-summary-sub">Items with price data &middot; tap to expand</span>
+                </summary>
+                <div class="summary-wa-panel">
+                    <p class="summary-wa-desc" id="summaryWaDesc"></p>
+                    <a class="summary-wa-btn" id="summaryWaBtn" href="#" target="_blank" rel="noopener">&#128242; Send Report to WhatsApp</a>
+                </div>
+            </details>
             <div class="missing-summary-card">
                 <h3>Total quantity</h3>
                 <strong class="missing-summary-value" id="summaryQty">0</strong>
@@ -893,6 +917,38 @@
                 refreshButton.disabled = false;
             }
         }
+
+        function buildWhatsAppReport() {
+            const activeLots = lots.filter(l => !l.refunded_at);
+            const productMap = new Map();
+            activeLots.forEach(l => {
+                const key = l.product_key;
+                if (!productMap.has(key)) productMap.set(key, { name: l.name, qty: 0, amount: 0 });
+                const p = productMap.get(key);
+                p.qty += Number(l.quantity);
+                p.amount += Number(l.quantity) * Number(l.price || 0);
+            });
+            const date = new Date().toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
+            const totalQty = activeLots.reduce((s, l) => s + Number(l.quantity), 0);
+            const totalAmount = activeLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+            let lines = [`*Missing Items Report*`, `Date: ${date}`, `Products: ${productMap.size} | Total Qty: ${totalQty}`, ``];
+            [...productMap.values()]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .forEach(p => {
+                    const amt = p.amount > 0 ? ` | Rs ${p.amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '';
+                    lines.push(`- ${p.name}: ${p.qty}${amt}`);
+                });
+            lines.push(``, `*Total: Rs ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}*`);
+            return lines.join('\n');
+        }
+
+        document.getElementById('summaryAmountCard').addEventListener('toggle', function () {
+            if (!this.open) return;
+            const report = buildWhatsAppReport();
+            document.getElementById('summaryWaDesc').textContent = report;
+            const url = 'https://wa.me/918420290133?text=' + encodeURIComponent(report);
+            document.getElementById('summaryWaBtn').href = url;
+        });
 
         document.getElementById('missingFilterBar').addEventListener('click', e => {
             const btn = e.target.closest('.filter-btn');
