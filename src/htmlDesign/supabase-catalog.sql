@@ -8,6 +8,7 @@ create table if not exists public.catalog_overrides (
 
 alter table public.catalog_overrides
     add column if not exists image_url text not null default '',
+    add column if not exists description text not null default '',
     add column if not exists category text not null default 'Products';
 
 alter table public.catalog_overrides enable row level security;

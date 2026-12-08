@@ -9,6 +9,12 @@ const ORDERS_TABLE = 'cakes_orders';
 const CAKES_PROMOTION_KEY = 'cakes';
 const PROMOTION_TIME_ZONE = 'Asia/Kolkata';
 const STORAGE_BUCKET = 'product-images';
+const MAX_CATALOG_IMAGE_SIZE = 500 * 1024;
+const CATALOG_IMAGE_EXTENSIONS = new Map([
+    ['image/jpeg', 'jpg'],
+    ['image/png', 'png'],
+    ['image/webp', 'webp']
+]);
 const SHOP_AVAILABILITY_KEY = 'setting:shop-accepting-orders';
 const DRY_CAKES_SECTION = '🍰 Dry Cakes';
 const DRY_FOOD_ITEMS_SECTION = '🍱 Dry Food Items';
@@ -28,6 +34,7 @@ const ADMIN_EMAILS = new Set([
     'connect@deeplinkdata.com'
 ]);
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let catalogDescriptionsAvailable = true;
 
 const PAGES = [
     { id: 'cakes', file: 'cakes.html', label: 'Cakes page' },
@@ -81,6 +88,26 @@ function normalizeProductCategory(category) {
 
 function formatPrice(price) {
     return `₹ ${Number(price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+async function uploadCatalogImage(file, productName) {
+    if (!CATALOG_IMAGE_EXTENSIONS.has(file.type)) {
+        throw new Error('Choose a JPEG, PNG, or WebP image.');
+    }
+    if (file.size > MAX_CATALOG_IMAGE_SIZE) {
+        throw new Error('Product photos must be 500 KB or smaller.');
+    }
+
+    const extension = CATALOG_IMAGE_EXTENSIONS.get(file.type);
+    const path = `${Date.now()}-${encodeURIComponent(normalizeName(productName))}.${extension}`;
+    const { error } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(path, file, { upsert: true });
+    if (error) throw error;
+
+    const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+    if (!data?.publicUrl) throw new Error('Could not get the uploaded product photo URL.');
+    return data.publicUrl;
 }
 
 function getErrorMessage(error, fallback) {
@@ -374,7 +401,13 @@ function createCustomerProductCard(product, pageId) {
     const price = document.createElement('p');
     price.className = 'cake-price';
     price.textContent = formatPrice(product.price);
-    info.append(name, price);
+    info.append(name);
+    if (product.description) {
+        const description = document.createElement('p');
+        description.textContent = product.description;
+        info.append(description);
+    }
+    info.append(price);
 
     const cart = document.createElement('div');
     cart.className = 'cake-cart';
@@ -390,6 +423,7 @@ function getProductRecords(root, pageId) {
         const priceText = card.querySelector('.cake-price')?.textContent ?? '';
         const price = Number(priceText.replace(/[^\d.]/g, ''));
         if (!name || !Number.isFinite(price)) throw new Error(`Missing name or price in ${pageId}`);
+        const description = card.querySelector('.cake-info p:not(.cake-price):not(.item-unit)')?.textContent.trim() ?? '';
         const norm = normalizeName(name);
         const occ = occurrences.get(norm) ?? 0;
         occurrences.set(norm, occ + 1);
@@ -397,6 +431,7 @@ function getProductRecords(root, pageId) {
             key: `${pageId}:${encodeURIComponent(norm)}:${occ}`,
             name,
             price,
+            description,
             priceOnRequest: card.dataset.priceOnRequest === 'true',
             imageUrl: card.querySelector('img')?.getAttribute('src') ?? '',
             category: card.closest('.gallery-section')?.querySelector('.group-header h2')?.textContent.trim() ?? 'Products'
@@ -405,9 +440,29 @@ function getProductRecords(root, pageId) {
 }
 
 async function fetchCatalog() {
-    const { data, error } = await supabase.from(TABLE).select('product_key, name, price, available, image_url, category');
-    if (error) throw error;
-    return Object.fromEntries(data.map(p => [p.product_key, { name: p.name, price: Number(p.price), available: p.available, imageUrl: p.image_url ?? '', category: p.category ?? '' }]));
+    const result = await supabase.from(TABLE).select('product_key, name, price, available, image_url, description, category');
+    let data = result.data;
+    if (result.error) {
+        const missingDescriptionColumn = result.error.code === '42703'
+            || result.error.code === 'PGRST204'
+            || /description.*does not exist/i.test(result.error.message ?? '');
+        if (!missingDescriptionColumn) throw result.error;
+        const legacyResult = await supabase.from(TABLE).select('product_key, name, price, available, image_url, category');
+        if (legacyResult.error) throw legacyResult.error;
+        data = legacyResult.data;
+        catalogDescriptionsAvailable = false;
+        console.warn('Apply the updated catalog SQL to store product descriptions.');
+    } else {
+        catalogDescriptionsAvailable = true;
+    }
+    return Object.fromEntries(data.map(p => [p.product_key, {
+        name: p.name,
+        price: Number(p.price),
+        available: p.available,
+        imageUrl: p.image_url ?? '',
+        description: p.description ?? '',
+        category: p.category ?? ''
+    }]));
 }
 
 async function fetchPublicCakeStockAvailability() {
@@ -762,34 +817,100 @@ function createField(labelText, input) {
     return label;
 }
 
-function createProductRow(record, override, draft, canEdit, onDraftChange, onSave) {
+function createProductRow(record, override, draft, canEdit, onDraftChange, onSave, onDelete, onPhotoError) {
     const row = document.createElement('article');
     row.className = 'product-row';
     row.dataset.key = record.key;
+    const displayName = override?.name ?? record.name;
+    const description = override?.description || record.description || 'No description available.';
+    const available = draft?.available ?? override?.available ?? true;
+    const imageUrl = override?.imageUrl || record.imageUrl;
+
+    const previewImage = document.createElement('img');
+    previewImage.className = 'product-preview-image';
+    previewImage.alt = displayName;
+    previewImage.loading = 'lazy';
+    previewImage.src = imageUrl && !/product-placeholder/i.test(imageUrl)
+        ? imageUrl
+        : resolveProductImage(displayName);
+
+    const previewInfo = document.createElement('div');
+    previewInfo.className = 'product-preview-info';
+    const productTitle = document.createElement('h3');
+    productTitle.textContent = displayName;
+    const descriptionText = document.createElement('p');
+    descriptionText.className = 'product-preview-description';
+    descriptionText.textContent = description;
+    const priceText = document.createElement('p');
+    priceText.className = 'product-preview-price';
+    priceText.textContent = record.priceOnRequest ? 'Price on request' : formatPrice(override?.price ?? record.price);
+    previewInfo.append(productTitle, descriptionText, priceText);
+    if (!available) {
+        const hiddenBadge = document.createElement('span');
+        hiddenBadge.className = 'product-hidden-badge';
+        hiddenBadge.textContent = 'Hidden from customer page';
+        previewInfo.append(hiddenBadge);
+    }
+
+    const editDetails = document.createElement('details');
+    editDetails.className = 'product-edit';
+    const editSummary = document.createElement('summary');
+    editSummary.textContent = 'Edit';
+    const editPanel = document.createElement('div');
+    editPanel.className = 'product-edit-panel';
 
     const heading = document.createElement('div');
     heading.className = 'product-heading';
+    let selectedImageFile = draft?.imageFile ?? null;
     const image = document.createElement('img');
     image.className = 'product-image';
     image.alt = '';
     image.loading = 'lazy';
-    const imageUrl = override?.imageUrl || record.imageUrl;
     image.src = imageUrl && !/product-placeholder/i.test(imageUrl)
         ? imageUrl
-        : resolveProductImage(override?.name || record.name);
-    image.alt = override?.name || record.name;
-    const productTitle = document.createElement('div');
+        : resolveProductImage(displayName);
+    image.alt = displayName;
+    const editProductTitle = document.createElement('div');
     const originalName = document.createElement('strong');
-    originalName.textContent = record.name;
-    productTitle.append(originalName);
-    heading.append(image, productTitle);
+    originalName.textContent = displayName;
+    editProductTitle.append(originalName);
+    const photoInput = document.createElement('input');
+    photoInput.type = 'file';
+    photoInput.accept = 'image/jpeg,image/png,image/webp';
+    photoInput.hidden = true;
+    photoInput.disabled = !canEdit;
+    const photoButton = document.createElement('button');
+    photoButton.className = 'product-photo-btn';
+    photoButton.type = 'button';
+    photoButton.textContent = selectedImageFile
+        ? 'Photo selected'
+        : imageUrl && !/product-placeholder/i.test(imageUrl)
+            ? 'Change photo'
+            : 'Add photo';
+    photoButton.setAttribute('aria-label', `Add or change photo for ${record.name}`);
+    photoButton.disabled = !canEdit;
+    photoButton.addEventListener('click', () => photoInput.click());
+    photoInput.addEventListener('change', () => {
+        const file = photoInput.files?.[0] ?? null;
+        if (file && file.size > MAX_CATALOG_IMAGE_SIZE) {
+            photoInput.value = '';
+            onPhotoError('Product photos must be 500 KB or smaller.');
+            return;
+        }
+        selectedImageFile = file;
+        updateDraft();
+    });
+    const photoControl = document.createElement('div');
+    photoControl.className = 'product-photo-control';
+    photoControl.append(photoButton, photoInput);
+    heading.append(image, editProductTitle, photoControl);
 
     const nameInput = document.createElement('input');
     nameInput.className = 'product-name';
     nameInput.type = 'text';
     nameInput.required = true;
     nameInput.maxLength = 120;
-    nameInput.value = draft?.name ?? override?.name ?? record.name;
+    nameInput.value = draft?.name ?? displayName;
     nameInput.disabled = !canEdit;
 
     const priceInput = document.createElement('input');
@@ -802,7 +923,13 @@ function createProductRow(record, override, draft, canEdit, onDraftChange, onSav
     if (record.priceOnRequest) priceInput.placeholder = '0 = price on request';
     priceInput.disabled = !canEdit;
 
-    const available = draft?.available ?? override?.available ?? true;
+    const descriptionInput = document.createElement('textarea');
+    descriptionInput.maxLength = 500;
+    descriptionInput.value = draft?.description ?? (override?.description || record.description || '');
+    descriptionInput.disabled = !canEdit || !catalogDescriptionsAvailable;
+    if (!catalogDescriptionsAvailable) {
+        descriptionInput.title = 'Apply the updated catalog SQL before editing descriptions.';
+    }
 
     const availabilityBtn = document.createElement('button');
     availabilityBtn.className = 'product-availability toggle-btn';
@@ -816,26 +943,46 @@ function createProductRow(record, override, draft, canEdit, onDraftChange, onSav
     saveBtn.type = 'button';
     saveBtn.textContent = 'Save';
     saveBtn.disabled = !canEdit || !draft;
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'delete-product-btn';
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.disabled = !canEdit;
 
     function updateDraft() {
         const name = nameInput.value.trim();
         const price = Number(priceInput.value);
+        const description = descriptionInput.value.trim();
         const nextAvailable = availabilityBtn.dataset.state === 'on';
         const originalName = override?.name ?? record.name;
         const originalPrice = override?.price ?? record.price;
+        const originalDescription = override?.description || record.description || '';
         const originalAvailable = override?.available ?? true;
-        const changed = name !== originalName || price !== originalPrice || nextAvailable !== originalAvailable;
-        const nextDraft = changed ? { name, price, available: nextAvailable } : null;
+        const imageFile = selectedImageFile;
+        const changed = name !== originalName
+            || price !== originalPrice
+            || description !== originalDescription
+            || nextAvailable !== originalAvailable
+            || Boolean(imageFile);
+        const nextDraft = changed ? { name, price, description, available: nextAvailable, imageFile } : null;
         onDraftChange(record.key, nextDraft);
         saveBtn.disabled = !canEdit || !changed || !nameInput.validity.valid || !priceInput.validity.valid;
+        photoButton.textContent = imageFile
+            ? 'Photo selected'
+            : imageUrl && !/product-placeholder/i.test(imageUrl)
+                ? 'Change photo'
+                : 'Add photo';
     }
 
     nameInput.addEventListener('input', updateDraft);
     priceInput.addEventListener('input', updateDraft);
+    descriptionInput.addEventListener('input', updateDraft);
     saveBtn.addEventListener('click', () => onSave(record, {
         name: nameInput.value.trim(),
         price: Number(priceInput.value),
-        available: availabilityBtn.dataset.state === 'on'
+        description: descriptionInput.value.trim(),
+        available: availabilityBtn.dataset.state === 'on',
+        imageFile: selectedImageFile
     }, saveBtn));
     availabilityBtn.addEventListener('click', () => {
         const on = availabilityBtn.dataset.state !== 'on';
@@ -843,8 +990,21 @@ function createProductRow(record, override, draft, canEdit, onDraftChange, onSav
         availabilityBtn.textContent = on ? '✔ Visible' : '✖ Hidden';
         updateDraft();
     });
+    deleteBtn.addEventListener('click', () => onDelete(record, deleteBtn));
 
-    row.append(heading, createField('Product name', nameInput), createField('Price (₹)', priceInput), availabilityBtn, saveBtn);
+    const editFields = document.createElement('div');
+    editFields.className = 'product-edit-fields';
+    editFields.append(
+        createField('Product name', nameInput),
+        createField('Price (₹)', priceInput),
+        createField('Description', descriptionInput)
+    );
+    const editActions = document.createElement('div');
+    editActions.className = 'product-edit-actions';
+    editActions.append(availabilityBtn, saveBtn, deleteBtn);
+    editPanel.append(heading, editFields, editActions);
+    editDetails.append(editSummary, editPanel);
+    row.append(previewImage, previewInfo, editDetails);
     return row;
 }
 
@@ -888,9 +1048,26 @@ function createSectionControl(pageId, sectionName, catalog, draftAvailable, canE
 async function startAdmin() {
     const pageSelect = document.getElementById('catalog-page');
     const searchInput = document.getElementById('product-search');
+    const clearSearchButton = document.getElementById('clear-product-search');
+    const categorySuggestions = document.getElementById('category-suggestions');
+    const addCategoryForm = document.getElementById('add-category-form');
+    const newCategoryNameInput = document.getElementById('new-category-name');
+    const newCategoryPageSelect = document.getElementById('new-category-page');
+    const addCategorySubmitButton = document.getElementById('add-category-submit');
     const productList = document.getElementById('product-list');
     const sectionList = document.getElementById('section-list');
+    const toggleHiddenProducts = document.getElementById('toggle-hidden-products');
     const status = document.getElementById('catalog-status');
+    const appSettingsRequested = new URLSearchParams(window.location.search).get('settings') === '1';
+    const appSettingsTitle = document.getElementById('shop-availability-title');
+    const shopAvailabilityPanel = document.querySelector('.shop-availability');
+    const discountSettingsPanel = document.querySelector('.cakes-discount-section');
+    let appSettingsOpened = false;
+    if (appSettingsRequested) {
+        document.getElementById('catalog-manager-title').textContent = 'Darun Delights App Settings';
+        document.getElementById('catalog-manager-description').textContent = 'Sign in with the authorized admin account to manage app settings.';
+        document.title = 'App Settings | Darun Delights';
+    }
     const count = document.getElementById('product-count');
     const shopOrderState = document.getElementById('shop-order-state');
     const shopOrderToggle = document.getElementById('shop-order-toggle');
@@ -921,6 +1098,7 @@ async function startAdmin() {
     let catalog = {};
     let cakesPromotion = null;
     let canEdit = false;
+    let showHiddenProducts = false;
     let pagesLoaded = false;
     let promotionLoaded = false;
     let promotionLoadStarted = false;
@@ -1306,9 +1484,45 @@ async function startAdmin() {
         }
     }
 
+    function getPageCategoryNames(pageId) {
+        const categories = new Map();
+        const addCategory = category => {
+            if (typeof category !== 'string' || !category.trim()) return;
+            const name = normalizeProductCategory(category.trim());
+            categories.set(normalizeName(name), name);
+        };
+        (pageSections[pageId] ?? []).forEach(addCategory);
+        (pageRecords[pageId] ?? []).forEach(record => addCategory(record.category));
+        Object.entries(catalog).forEach(([key, product]) => {
+            if (key.startsWith(`new:${pageId}:`)) addCategory(product.category);
+            if (key.startsWith(`section:${pageId}:`)) addCategory(product.name);
+        });
+        return categories;
+    }
+
+    function refreshCategorySuggestions() {
+        const categories = new Map(
+            [...categorySuggestions.options]
+                .map(option => option.value.trim())
+                .filter(Boolean)
+                .map(name => [normalizeName(name), name])
+        );
+        PAGES.forEach(page => {
+            getPageCategoryNames(page.id).forEach((name, key) => categories.set(key, name));
+        });
+        categorySuggestions.replaceChildren(...[...categories.values()]
+            .sort((first, second) => first.localeCompare(second, 'en', { sensitivity: 'base' }))
+            .map(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                return option;
+            }));
+    }
+
     function renderProducts() {
         renderShopAvailability();
         if (!pagesLoaded) return;
+        refreshCategorySuggestions();
         const page = PAGES.find(p => p.id === pageSelect.value);
         const pageProductRecords = new Map((pageRecords[page.id] ?? []).map(record => [record.key, record]));
         Object.entries(catalog)
@@ -1318,6 +1532,7 @@ async function startAdmin() {
                 name: product.name,
                 price: product.price,
                 imageUrl: product.imageUrl,
+                description: product.description ?? '',
                 category: normalizeProductCategory(product.category || '✦ New Products')
             }));
         const records = [...pageProductRecords.values()];
@@ -1325,6 +1540,13 @@ async function startAdmin() {
             ...(pageSections[page.id] ?? []),
             ...records.map(record => record.category)
         ]);
+        Object.entries(catalog)
+            .filter(([key, section]) =>
+                key.startsWith(`section:${page.id}:`)
+                && typeof section.name === 'string'
+                && section.name.trim()
+            )
+            .forEach(([, section]) => sectionNames.add(section.name));
         sectionList.replaceChildren(...[...sectionNames].map(sectionName =>
             createSectionControl(
                 page.id,
@@ -1340,9 +1562,16 @@ async function startAdmin() {
             )
         ));
         const query = searchInput.value.trim().toLocaleLowerCase();
+        const hiddenCount = records.filter(record => catalog[record.key]?.available === false).length;
+        toggleHiddenProducts.hidden = hiddenCount === 0;
+        toggleHiddenProducts.textContent = showHiddenProducts
+            ? `Hide hidden items (${hiddenCount})`
+            : `Show hidden items (${hiddenCount})`;
+        toggleHiddenProducts.setAttribute('aria-pressed', String(showHiddenProducts));
         const visibleRecords = records.filter(r => {
             const override = catalog[r.key];
-            return `${override?.name ?? r.name} ${r.category}`.toLocaleLowerCase().includes(query);
+            return (showHiddenProducts || override?.available !== false)
+                && `${override?.name ?? r.name} ${r.category}`.toLocaleLowerCase().includes(query);
         });
         const productGroups = new Map();
         visibleRecords.forEach(record => {
@@ -1351,6 +1580,7 @@ async function startAdmin() {
             if (!group) {
                 const section = document.createElement('details');
                 section.className = 'product-category-group';
+                section.open = true;
                 section.setAttribute('aria-label', category);
                 const summary = document.createElement('summary');
                 summary.className = 'product-category-summary';
@@ -1370,7 +1600,9 @@ async function startAdmin() {
                 drafts.get(record.key),
                 canEdit,
                 updateDraft,
-                saveProduct
+                saveProduct,
+                deleteProduct,
+                message => setStatus(message, true)
             ));
         });
         productList.replaceChildren(...[...productGroups.values()].map(group => group.section));
@@ -1387,6 +1619,13 @@ async function startAdmin() {
         loginForm.hidden = canEdit;
         adminPanel.hidden = !canEdit;
         if (canEdit) {
+            if (appSettingsRequested && !appSettingsOpened) {
+                appSettingsOpened = true;
+                shopAvailabilityPanel.open = true;
+                discountSettingsPanel.open = true;
+                appSettingsTitle.focus({ preventScroll: true });
+                appSettingsTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
             renderProducts();
             const openOrdersFromNotification = new URLSearchParams(window.location.search).get('orders') === '1';
             if (openOrdersFromNotification) {
@@ -1423,9 +1662,11 @@ async function startAdmin() {
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving…';
         try {
-            const imageUrl = catalog[record.key]?.imageUrl ?? record.imageUrl;
+            const imageUrl = values.imageFile
+                ? await uploadCatalogImage(values.imageFile, values.name)
+                : catalog[record.key]?.imageUrl ?? record.imageUrl;
             const category = catalog[record.key]?.category ?? record.category;
-            const { error } = await supabase.from(TABLE).upsert({
+            const productOverride = {
                 product_key: record.key,
                 name: values.name,
                 price: values.price,
@@ -1433,9 +1674,20 @@ async function startAdmin() {
                 image_url: imageUrl,
                 category,
                 updated_at: new Date().toISOString()
-            });
+            };
+            if (catalogDescriptionsAvailable) productOverride.description = values.description;
+            const { error } = await supabase.from(TABLE).upsert(productOverride);
             if (error) throw error;
-            catalog[record.key] = { name: values.name, price: values.price, available: values.available, imageUrl, category };
+            catalog[record.key] = {
+                name: values.name,
+                price: values.price,
+                available: values.available,
+                imageUrl,
+                description: catalogDescriptionsAvailable
+                    ? values.description
+                    : catalog[record.key]?.description ?? record.description ?? '',
+                category
+            };
             drafts.delete(record.key);
             setStatus(`Saved "${values.name}".`);
             renderProducts();
@@ -1443,6 +1695,67 @@ async function startAdmin() {
             setStatus(err instanceof Error ? err.message : 'Could not save product.', true);
             saveBtn.disabled = false;
             saveBtn.textContent = 'Save';
+        }
+    }
+
+    async function deleteProduct(record, deleteBtn) {
+        if (!canEdit) return;
+        const page = PAGES.find(candidate =>
+            record.key.startsWith(`${candidate.id}:`)
+            || record.key.startsWith(`new:${candidate.id}:`)
+        );
+        if (!page) {
+            setStatus(`Could not identify which catalog contains "${record.name}".`, true);
+            return;
+        }
+
+        const managerAdded = record.key.startsWith(`new:${page.id}:`);
+        const productName = catalog[record.key]?.name ?? record.name;
+        const confirmation = managerAdded
+            ? `Permanently remove "${productName}" from the ${page.label}? Any uploaded photo file will remain in storage.`
+            : `Hide "${productName}" from the ${page.label}? This built-in product can be restored later with its visibility control.`;
+        if (!window.confirm(confirmation)) return;
+
+        deleteBtn.disabled = true;
+        deleteBtn.textContent = managerAdded ? 'Deleting…' : 'Hiding…';
+        try {
+            if (managerAdded) {
+                const { error } = await supabase.from(TABLE).delete().eq('product_key', record.key);
+                if (error) throw error;
+                delete catalog[record.key];
+                setStatus(`Deleted "${productName}" from the ${page.label}.`);
+            } else {
+                const product = catalog[record.key];
+                const override = {
+                    product_key: record.key,
+                    name: product?.name ?? record.name,
+                    price: product?.price ?? record.price,
+                    available: false,
+                    image_url: product?.imageUrl ?? record.imageUrl,
+                    category: product?.category ?? record.category,
+                    updated_at: new Date().toISOString()
+                };
+                if (catalogDescriptionsAvailable) {
+                    override.description = product?.description || record.description || '';
+                }
+                const { error } = await supabase.from(TABLE).upsert(override);
+                if (error) throw error;
+                catalog[record.key] = {
+                    name: override.name,
+                    price: Number(override.price),
+                    available: false,
+                    imageUrl: override.image_url,
+                    description: product?.description || record.description || '',
+                    category: override.category
+                };
+                setStatus(`Hidden "${productName}" from the ${page.label}.`);
+            }
+            drafts.delete(record.key);
+            renderProducts();
+        } catch (error) {
+            setStatus(`Could not remove "${productName}": ${getErrorMessage(error, 'Unknown error')}`, true);
+            deleteBtn.disabled = false;
+            deleteBtn.textContent = 'Delete';
         }
     }
 
@@ -1472,6 +1785,72 @@ async function startAdmin() {
             button.textContent = 'Save';
         }
     }
+
+    addCategoryForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!canEdit) return;
+        const categoryName = normalizeProductCategory(newCategoryNameInput.value.trim());
+        const target = newCategoryPageSelect.value;
+        if (!categoryName || categoryName.length > 120 || !['both', 'cakes', 'order-cakes'].includes(target)) {
+            setStatus('Enter a valid category name and page selection.', true);
+            return;
+        }
+
+        const targetPageIds = target === 'both' ? ['cakes', 'order-cakes'] : [target];
+        const pagesToAdd = targetPageIds.filter(pageId =>
+            !getPageCategoryNames(pageId).has(normalizeName(categoryName))
+        );
+        if (!pagesToAdd.length) {
+            setStatus(`"${categoryName}" already exists on the selected page${targetPageIds.length === 1 ? '' : 's'}.`, true);
+            return;
+        }
+
+        addCategorySubmitButton.disabled = true;
+        addCategorySubmitButton.textContent = 'Adding…';
+        const addedPageIds = [];
+        try {
+            for (const pageId of pagesToAdd) {
+                const key = sectionCatalogKey(pageId, categoryName);
+                const { error } = await supabase.from(TABLE).upsert({
+                    product_key: key,
+                    name: categoryName,
+                    price: 0,
+                    available: true,
+                    image_url: '',
+                    category: categoryName,
+                    updated_at: new Date().toISOString()
+                });
+                if (error) throw error;
+                catalog[key] = {
+                    name: categoryName,
+                    price: 0,
+                    available: true,
+                    imageUrl: '',
+                    category: categoryName
+                };
+                addedPageIds.push(pageId);
+            }
+
+            newCategoryNameInput.value = '';
+            newCategoryPageSelect.value = 'both';
+            newCategoryInput.value = categoryName;
+            newPageSelect.value = target;
+            setStatus(`Added "${categoryName}" category. It is selected in Add New Product.`);
+            renderProducts();
+        } catch (error) {
+            const addedPages = addedPageIds
+                .map(pageId => PAGES.find(page => page.id === pageId)?.label)
+                .filter(Boolean);
+            const partialMessage = addedPages.length
+                ? ` It was added to ${addedPages.join(' and ')}.`
+                : '';
+            setStatus(`Could not add "${categoryName}" category: ${getErrorMessage(error, 'Unknown error')}.${partialMessage}`, true);
+            if (addedPageIds.length) renderProducts();
+        } finally {
+            addCategorySubmitButton.disabled = false;
+            addCategorySubmitButton.textContent = 'Add Category';
+        }
+    });
 
     async function saveShopAvailability(acceptingOrders) {
         if (!canEdit) return;
@@ -1531,8 +1910,30 @@ async function startAdmin() {
         }
     });
 
+    productList.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+        const summary = event.target.closest('.product-edit > summary');
+        const selectedEditor = summary?.parentElement;
+        if (!(selectedEditor instanceof HTMLDetailsElement) || selectedEditor.open) return;
+        productList.querySelectorAll('.product-edit[open]').forEach(openEditor => {
+            if (openEditor !== selectedEditor) openEditor.open = false;
+        });
+    });
+    toggleHiddenProducts.addEventListener('click', () => {
+        showHiddenProducts = !showHiddenProducts;
+        renderProducts();
+    });
     pageSelect.addEventListener('change', renderProducts);
-    searchInput.addEventListener('input', renderProducts);
+    searchInput.addEventListener('input', () => {
+        clearSearchButton.disabled = !searchInput.value;
+        renderProducts();
+    });
+    clearSearchButton.addEventListener('click', () => {
+        searchInput.value = '';
+        clearSearchButton.disabled = true;
+        renderProducts();
+        searchInput.focus();
+    });
     startDiscountButton.addEventListener('click', startCakesPromotion);
     stopDiscountButton.addEventListener('click', stopCakesPromotion);
     ordersToggle.addEventListener('click', () => {
@@ -1550,6 +1951,7 @@ async function startAdmin() {
     const addForm = document.getElementById('add-product-form');
     const newNameInput = document.getElementById('new-product-name');
     const newPriceInput = document.getElementById('new-product-price');
+    const newDescriptionInput = document.getElementById('new-product-desc');
     const newCategoryInput = document.getElementById('new-product-category');
     const newPageSelect = document.getElementById('new-product-page');
     const newImageInput = document.getElementById('new-product-image');
@@ -1559,7 +1961,7 @@ async function startAdmin() {
     newImageInput.addEventListener('change', () => {
         const file = newImageInput.files[0];
         if (!file) { newImagePreview.hidden = true; newImageSize.textContent = ''; return; }
-        if (file.size > 500 * 1024) {
+        if (file.size > MAX_CATALOG_IMAGE_SIZE) {
             newImageSize.textContent = `⚠ File too large (${(file.size / 1024).toFixed(0)} KB). Max 500 KB.`;
             newImageInput.value = '';
             newImagePreview.hidden = true;
@@ -1575,6 +1977,7 @@ async function startAdmin() {
         if (!canEdit) return;
         const name = newNameInput.value.trim();
         const price = Number(newPriceInput.value);
+        const description = newDescriptionInput.value.trim();
         const category = normalizeProductCategory(newCategoryInput.value.trim());
         const targetPage = newPageSelect.value;
         if (!name || !Number.isFinite(price) || price < 0) {
@@ -1587,26 +1990,29 @@ async function startAdmin() {
             let imageUrl = '';
             const file = newImageInput.files[0];
             if (file) {
-                const ext = file.name.split('.').pop();
-                const path = `${Date.now()}-${encodeURIComponent(normalizeName(name))}.${ext}`;
-                const { error: uploadError } = await supabase.storage.from(STORAGE_BUCKET).upload(path, file, { upsert: true });
-                if (!uploadError) {
-                    const { data: urlData } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-                    imageUrl = urlData.publicUrl;
-                }
+                imageUrl = await uploadCatalogImage(file, name);
             }
             if (!imageUrl) imageUrl = resolveProductImage(name);
             const pageIds = targetPage === 'both' ? ['cakes', 'order-cakes'] : [targetPage];
             for (const pageId of pageIds) {
                 const norm = normalizeName(name);
                 const key = `new:${pageId}:${encodeURIComponent(norm)}:${Date.now()}`;
-                const { error } = await supabase.from(TABLE).upsert({
+                const productOverride = {
                     product_key: key, name, price, available: true,
                     image_url: imageUrl, category,
                     updated_at: new Date().toISOString()
-                });
+                };
+                if (catalogDescriptionsAvailable) productOverride.description = description;
+                const { error } = await supabase.from(TABLE).upsert(productOverride);
                 if (error) throw error;
-                catalog[key] = { name, price, available: true, imageUrl, category };
+                catalog[key] = {
+                    name,
+                    price,
+                    available: true,
+                    imageUrl,
+                    description: catalogDescriptionsAvailable ? description : '',
+                    category
+                };
             }
             setStatus(`Added "${name}" successfully.`);
             addForm.reset();
@@ -1683,6 +2089,10 @@ async function startAdmin() {
             }
         }
         updateAuthUI(session);
+        if (!catalogDescriptionsAvailable) {
+            newDescriptionInput.disabled = true;
+            setStatus('Product descriptions are read-only until the updated catalog SQL is applied.');
+        }
     } catch (err) {
         setStatus(err instanceof Error ? err.message : 'Could not connect to Supabase.', true);
     }

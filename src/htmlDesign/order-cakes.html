@@ -17,6 +17,50 @@
             overflow-x: hidden;
             -webkit-text-size-adjust: 100%;
         }
+        .profile-menu {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            left: max(14px, env(safe-area-inset-left));
+            z-index: 1801;
+        }
+        .profile-menu summary {
+            display: flex;
+            width: 48px;
+            height: 48px;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+            background: #fff;
+            color: #1a3d2b;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.2);
+            cursor: pointer;
+            font-size: 1.35rem;
+            list-style: none;
+        }
+        .profile-menu summary::-webkit-details-marker { display: none; }
+        .profile-menu summary:focus-visible,
+        .profile-menu a:focus-visible { outline: 3px solid #2e8b57; outline-offset: 3px; }
+        .profile-menu-links {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            min-width: 180px;
+            padding: 6px;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+        }
+        .profile-menu-links a {
+            display: block;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: #1a3d2b;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .profile-menu-links a:hover { background: #e8f5ee; }
         .current-stock-button {
             position: fixed;
             top: max(14px, env(safe-area-inset-top));
@@ -969,6 +1013,14 @@
     </style>
 </head>
 <body>
+    <details class="profile-menu">
+        <summary aria-label="Profile menu" title="Profile menu"><span aria-hidden="true">👤</span></summary>
+        <nav class="profile-menu-links" aria-label="Profile menu options">
+            <a href="./cakes-admin.html">About Shop</a>
+            <a href="./cakes-management.html?settings=1">App Settings</a>
+        </nav>
+    </details>
+
     <a class="current-stock-button" id="currentStockButton" href="./current-stock.html?v=stock-category-summary-20261206" aria-label="Current stock">
         <span>Current stock</span>
         <span class="current-stock-alert" id="expiredStockAlert" hidden></span>

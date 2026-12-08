@@ -4,6 +4,7 @@
 -- The catalog manager reads and writes these columns, including on older installs.
 alter table public.catalog_overrides
     add column if not exists image_url text not null default '',
+    add column if not exists description text not null default '',
     add column if not exists category text not null default 'Products';
 
 drop policy if exists "Admin can insert catalog overrides" on public.catalog_overrides;

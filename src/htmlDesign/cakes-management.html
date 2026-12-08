@@ -157,6 +157,21 @@
             padding: 12px 6px 6px;
         }
         .toolbar label, .field { display: grid; gap: 6px; color: #557462; font-size: 0.78rem; font-weight: 600; }
+        .product-search-panel {
+            display: grid;
+            gap: 6px;
+            margin-bottom: 12px;
+            padding: 12px;
+            border: 1px solid #d6e5d9;
+            border-radius: 12px;
+            background: #fff;
+        }
+        .product-search-panel label { color: #355744; font-size: 0.82rem; font-weight: 700; }
+        .product-search-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+        #clear-product-search { background: #668271; }
+        #clear-product-search:hover { background: #4c6857; }
+        #clear-product-search:disabled { opacity: 0.55; cursor: not-allowed; }
+        .product-search-hint { margin: 0; color: #668271; font-size: 0.74rem; }
         input, select {
             min-width: 0;
             border: 1px solid #cbdccf;
@@ -167,6 +182,8 @@
             font: inherit;
             font-size: 0.9rem;
         }
+        #toggle-hidden-products { background: #668271; }
+        #toggle-hidden-products:hover { background: #4c6857; }
         #reset-all { background: #9b3d3d; }
         #reset-all:hover { background: #7a2c2c; }
         .status {
@@ -219,21 +236,111 @@
             color: #2e6c45;
             font-size: 1rem;
         }
-        .product-category-items { display: grid; gap: 10px; padding: 0 12px 12px; }
-        .product-row {
+        .product-category-items {
             display: grid;
-            grid-template-columns: minmax(200px, 1.4fr) minmax(170px, 1.4fr) minmax(120px, 0.7fr) auto auto;
-            align-items: center;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            align-items: start;
             gap: 14px;
+            padding: 12px;
+        }
+        .product-row {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
             border: 1px solid #e0ebe3;
             border-radius: 12px;
             background: #fff;
-            padding: 12px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.035);
+            overflow: hidden;
+        }
+        .product-preview-image {
+            display: block;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: cover;
+            background: #edf4ee;
+        }
+        .product-preview-info {
+            display: grid;
+            align-content: start;
+            gap: 8px;
+            flex: 1;
+            padding: 12px;
+        }
+        .product-preview-info h3 {
+            margin: 0;
+            overflow-wrap: anywhere;
+            font-size: 0.98rem;
+        }
+        .product-preview-description {
+            margin: 0;
+            color: #557462;
+            font-size: 0.8rem;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+        .product-preview-price {
+            margin: 0;
+            color: #2e6c45;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+        .product-hidden-badge {
+            width: fit-content;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #fce8e8;
+            color: #a52626;
+            font-size: 0.7rem;
+            font-weight: 700;
         }
         .product-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
         .product-image { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 8px; object-fit: cover; background: #edf4ee; }
         .product-heading strong { display: block; overflow-wrap: anywhere; font-size: 0.9rem; }
+        .product-photo-control { margin-left: auto; flex: 0 0 auto; }
+        .product-photo-btn { padding: 7px 10px; font-size: 0.74rem; white-space: nowrap; }
+        .product-photo-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .product-edit { border-top: 1px solid #e0ebe3; }
+        .product-edit > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            color: #2e6c45;
+            cursor: pointer;
+            font-size: 0.84rem;
+            font-weight: 700;
+            list-style: none;
+        }
+        .product-edit > summary::-webkit-details-marker { display: none; }
+        .product-edit > summary::after { content: '+'; font-size: 1.1rem; }
+        .product-edit[open] > summary::after { content: '−'; }
+        .product-edit-panel {
+            display: grid;
+            gap: 12px;
+            padding: 12px;
+            border-top: 1px solid #e0ebe3;
+            background: #fbfdfb;
+        }
+        .product-edit-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .product-edit-fields textarea {
+            min-width: 0;
+            grid-column: 1 / -1;
+            min-height: 72px;
+            resize: vertical;
+            border: 1px solid #cbdccf;
+            border-radius: 8px;
+            padding: 9px 10px;
+            color: #1a3d2b;
+            background: #fff;
+            font: inherit;
+            font-size: 0.88rem;
+        }
+        .product-edit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .toggle-btn {
             display: inline-flex;
             align-items: center;
@@ -254,6 +361,9 @@
         .save-product-btn { background: #c47c00; white-space: nowrap; }
         .save-product-btn:hover { background: #a36200; }
         .save-product-btn:disabled { background: #64756a; opacity: 0.6; cursor: not-allowed; }
+        .delete-product-btn { background: #a52626; white-space: nowrap; }
+        .delete-product-btn:hover { background: #7f1d1d; }
+        .delete-product-btn:disabled { opacity: 0.6; cursor: wait; }
         .section-visibility p { margin: 0 0 10px; color: #557462; font-size: 0.82rem; }
         #section-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
         .section-control {
@@ -279,7 +389,8 @@
             padding: 10px;
             margin-bottom: 18px;
         }
-        .add-product-section > summary, .section-visibility > summary, .cakes-discount-section > summary {
+        .add-product-section > summary, .add-category-section > summary,
+        .section-visibility > summary, .cakes-discount-section > summary {
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -293,24 +404,43 @@
             list-style: none;
         }
         .add-product-section > summary::-webkit-details-marker,
+        .add-category-section > summary::-webkit-details-marker,
         .section-visibility > summary::-webkit-details-marker,
         .cakes-discount-section > summary::-webkit-details-marker { display: none; }
-        .add-product-section > summary::after, .section-visibility > summary::after,
+        .add-product-section > summary::after, .add-category-section > summary::after,
+        .section-visibility > summary::after,
         .cakes-discount-section > summary::after {
             content: '+';
             font-size: 1.2rem;
             line-height: 1;
         }
         .add-product-section[open] > summary::after,
+        .add-category-section[open] > summary::after,
         .section-visibility[open] > summary::after,
         .cakes-discount-section[open] > summary::after { content: '−'; }
-        .add-product-section h2, .section-visibility h2, .cakes-discount-section h2 {
+        .add-product-section h2, .add-category-section h2,
+        .section-visibility h2, .cakes-discount-section h2 {
             margin: 0;
             font-size: 1rem;
             color: inherit;
         }
-        .add-product-section form, .section-visibility-content, .cakes-discount-content {
+        .add-product-section form, .add-category-form,
+        .section-visibility-content, .cakes-discount-content {
             padding: 16px 10px 10px;
+        }
+        .add-category-section {
+            padding: 10px;
+            margin-bottom: 12px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 3px 14px rgba(0, 0, 0, 0.06);
+        }
+        .add-category-section > summary { background: #2e8b57; }
+        .add-category-form {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) minmax(180px, 0.8fr) auto;
+            align-items: end;
+            gap: 12px;
         }
         .cakes-discount-grid {
             display: grid;
@@ -340,15 +470,7 @@
         .btn-add-product:hover { background: #5e4480; }
         .admin-product-row { background: #fdf8ff; }
         @media (max-width: 800px) {
-            .product-row {
-                grid-template-columns: 1fr 1fr;
-                grid-template-rows: auto;
-            }
-            .product-heading { grid-column: 1 / -1; }
-            .product-row .field:first-of-type { grid-column: 1; }
-            .product-row .field:last-of-type  { grid-column: 2; }
-            .product-availability { grid-column: 1; justify-self: start; }
-            .save-product-btn { grid-column: 2; justify-self: end; }
+            .product-category-items { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
         }
         @media (max-width: 600px) {
             .page { width: 94%; padding: 14px 0 40px; }
@@ -361,19 +483,16 @@
             #reset-all    { grid-column: 1; }
             #toggle-nonfood { grid-column: 2; }
             .add-product-grid { grid-template-columns: 1fr 1fr; }
+            .add-category-form { grid-template-columns: 1fr; }
+            .add-category-form button { width: 100%; }
             .add-product-grid .field:nth-child(5),
             .add-product-grid .field:nth-child(6) { grid-column: 1 / -1; }
             .btn-add-product { grid-column: 1 / -1; }
-            .product-row {
-                grid-template-columns: 1fr 1fr;
-                gap: 8px;
-                padding: 10px;
-            }
-            .product-heading { grid-column: 1 / -1; }
-            .product-row .field { grid-column: 1 / -1; }
-            .product-availability { grid-column: 1; justify-self: start; }
+            .product-category-items { grid-template-columns: 1fr; gap: 10px; }
+            .product-edit-fields { grid-template-columns: 1fr; }
+            .product-edit-fields textarea { grid-column: 1; }
             .toggle-btn { font-size: 0.78rem; padding: 6px 11px; }
-            .product-image { width: 44px; height: 44px; flex: 0 0 44px; }
+            .product-preview-image { aspect-ratio: 16 / 10; }
         }
         @media (max-width: 400px) {
             .add-product-grid { grid-template-columns: 1fr; }
@@ -387,8 +506,8 @@
     <main class="page" id="catalog-manager">
         <header>
             <div>
-                <h1>Darun Delights Catalog Manager</h1>
-                <p>Sign in with the authorized admin account to manage the catalog.</p>
+                <h1 id="catalog-manager-title">Darun Delights Catalog Manager</h1>
+                <p id="catalog-manager-description">Sign in with the authorized admin account to manage the catalog.</p>
             </div>
         </header>
 
@@ -417,7 +536,7 @@
             </header>
 
             <details class="shop-availability" aria-labelledby="shop-availability-title">
-                <summary><h2 id="shop-availability-title">Shop order acceptance</h2></summary>
+                <summary><h2 id="shop-availability-title" tabindex="-1">Shop order acceptance</h2></summary>
                 <div class="shop-availability-content">
                     <div>
                     <p id="shop-order-state" role="status" aria-live="polite"></p>
@@ -475,6 +594,23 @@
                 </div>
             </details>
 
+            <details class="add-category-section">
+                <summary><h2>＋ Add New Category</h2></summary>
+                <form id="add-category-form" class="add-category-form">
+                    <label class="field" for="new-category-name">Category name *
+                        <input id="new-category-name" type="text" maxlength="120" required placeholder="e.g. Seasonal Specials">
+                    </label>
+                    <label class="field" for="new-category-page">Add category to
+                        <select id="new-category-page">
+                            <option value="both">Both pages</option>
+                            <option value="cakes">Cakes page</option>
+                            <option value="order-cakes">Order Cakes page</option>
+                        </select>
+                    </label>
+                    <button id="add-category-submit" type="submit">Add Category</button>
+                </form>
+            </details>
+
             <details class="add-product-section">
                 <summary><h2>✦ Add New Product</h2></summary>
                 <form id="add-product-form">
@@ -507,7 +643,7 @@
                             </select>
                         </label>
                         <label class="field">Description
-                            <textarea id="new-product-desc" placeholder="Short description (optional)"></textarea>
+                            <textarea id="new-product-desc" maxlength="500" placeholder="Short description (optional)"></textarea>
                         </label>
                         <label class="field">Photo (max 500 KB)
                             <input id="new-product-image" type="file" accept="image/jpeg,image/png,image/webp">
@@ -528,16 +664,23 @@
                             <option value="order-cakes">Order cakes page</option>
                         </select>
                     </label>
-                    <label for="product-search">Find a product
-                        <input id="product-search" type="search" placeholder="Search by product or category">
-                    </label>
                     <button id="reset-all" type="button">Reset all changes</button>
                     <button id="toggle-nonfood" type="button" style="background:#7b5ea7;">Hide all non-food</button>
                 </div>
             </details>
 
+            <div class="product-search-panel">
+                <label for="product-search">Find and select a product</label>
+                <div class="product-search-control">
+                    <input id="product-search" type="search" placeholder="Search by product name or category" aria-describedby="product-search-hint">
+                    <button id="clear-product-search" type="button" disabled>Clear</button>
+                </div>
+                <p class="product-search-hint" id="product-search-hint">Products appear below as item cards. Select Edit to change details, update a photo or visibility, or delete an item.</p>
+            </div>
+
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
                 <p class="product-count" id="product-count" style="margin:0;"></p>
+                <button id="toggle-hidden-products" type="button" aria-pressed="false" hidden>Show hidden items</button>
             </div>
             <details class="section-visibility" aria-labelledby="section-visibility-title">
                 <summary><h2 id="section-visibility-title">Page section visibility</h2></summary>

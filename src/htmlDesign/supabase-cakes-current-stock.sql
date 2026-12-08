@@ -160,6 +160,10 @@ declare
     current_quantity numeric;
     lot_quantity numeric;
     stock_category text;
+    stock_received_at timestamptz := (
+        ((now() at time zone 'Asia/Kolkata')::date + time '06:00')
+        at time zone 'Asia/Kolkata'
+    );
 begin
     if p_items is null or jsonb_typeof(p_items) <> 'array' then
         raise exception 'Stock items must be provided as an array.';
@@ -228,8 +232,8 @@ begin
             raise exception 'Stock age history does not match the current quantity. Refresh and retry.';
         end if;
 
-        insert into public.cakes_current_stock_lots (product_key, quantity)
-        values (stock_item ->> 'productKey', item_quantity);
+        insert into public.cakes_current_stock_lots (product_key, quantity, received_at)
+        values (stock_item ->> 'productKey', item_quantity, stock_received_at);
     end loop;
 end;
 $$;
@@ -254,6 +258,10 @@ declare
     current_quantity numeric;
     lot_quantity numeric;
     quantity_to_remove numeric;
+    stock_received_at timestamptz := (
+        ((now() at time zone 'Asia/Kolkata')::date + time '06:00')
+        at time zone 'Asia/Kolkata'
+    );
     lot record;
 begin
     if p_items is null or jsonb_typeof(p_items) <> 'array' then
@@ -316,8 +324,8 @@ begin
         end if;
 
         if target_quantity > current_quantity then
-            insert into public.cakes_current_stock_lots (product_key, quantity)
-            values (stock_key, target_quantity - current_quantity);
+            insert into public.cakes_current_stock_lots (product_key, quantity, received_at)
+            values (stock_key, target_quantity - current_quantity, stock_received_at);
         elsif target_quantity < current_quantity then
             quantity_to_remove := current_quantity - target_quantity;
             for lot in
