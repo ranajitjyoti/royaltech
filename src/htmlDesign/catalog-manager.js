@@ -65,7 +65,11 @@ function setProductImageSource(image, pageId, name, preferredSource) {
             || normalizedName.startsWith('strawberry bento')
             || normalizedName.startsWith('strawberry cake')
             || normalizedName.startsWith('donut strawberry cake'));
-    const source = useCakesFolderImage || !preferredSource || /product-placeholder/i.test(preferredSource)
+    const isUploadedCatalogImage = typeof preferredSource === 'string'
+        && preferredSource.startsWith(`${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/`);
+    const source = (useCakesFolderImage && !isUploadedCatalogImage)
+        || !preferredSource
+        || /product-placeholder/i.test(preferredSource)
         ? fallbackSource
         : preferredSource;
     const fallbackUrl = new URL(fallbackSource, document.baseURI).href;
@@ -99,7 +103,10 @@ async function uploadCatalogImage(file, productName) {
     }
 
     const extension = CATALOG_IMAGE_EXTENSIONS.get(file.type);
-    const path = `${Date.now()}-${encodeURIComponent(normalizeName(productName))}.${extension}`;
+    const productSlug = normalizeName(productName)
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'product';
+    const path = `${Date.now()}-${productSlug}.${extension}`;
     const { error } = await supabase.storage
         .from(STORAGE_BUCKET)
         .upload(path, file, { upsert: true });
@@ -1523,15 +1530,11 @@ async function startAdmin() {
             }));
     }
 
-    function renderProducts() {
-        renderShopAvailability();
-        if (!pagesLoaded) return;
-        refreshCategorySuggestions();
-        const page = PAGES.find(p => p.id === pageSelect.value);
-        const pageProductRecords = new Map((pageRecords[page.id] ?? []).map(record => [record.key, record]));
+    function getPageProductRecords(pageId) {
+        const records = new Map((pageRecords[pageId] ?? []).map(record => [record.key, record]));
         Object.entries(catalog)
-            .filter(([key]) => key.startsWith(`new:${page.id}:`) && !pageProductRecords.has(key))
-            .forEach(([key, product]) => pageProductRecords.set(key, {
+            .filter(([key]) => key.startsWith(`new:${pageId}:`) && !records.has(key))
+            .forEach(([key, product]) => records.set(key, {
                 key,
                 name: product.name,
                 price: product.price,
@@ -1539,7 +1542,33 @@ async function startAdmin() {
                 description: product.description ?? '',
                 category: normalizeProductCategory(product.category || '✦ New Products')
             }));
-        const records = [...pageProductRecords.values()];
+        return [...records.values()];
+    }
+
+    function getMatchingPageProductRecords(record, sourcePageId, targetPageId) {
+        const candidates = getPageProductRecords(targetPageId);
+        const sourcePrefix = `${sourcePageId}:`;
+        if (record.key.startsWith(sourcePrefix)) {
+            const targetKey = `${targetPageId}:${record.key.slice(sourcePrefix.length)}`;
+            return candidates.filter(candidate => candidate.key === targetKey);
+        }
+
+        const newSourcePrefix = `new:${sourcePageId}:`;
+        if (record.key.startsWith(newSourcePrefix)) {
+            const identity = record.key.slice(newSourcePrefix.length).replace(/:\d+$/, '');
+            const targetPrefix = `new:${targetPageId}:${identity}:`;
+            return candidates.filter(candidate => candidate.key.startsWith(targetPrefix));
+        }
+
+        return [];
+    }
+
+    function renderProducts() {
+        renderShopAvailability();
+        if (!pagesLoaded) return;
+        refreshCategorySuggestions();
+        const page = PAGES.find(p => p.id === pageSelect.value);
+        const records = getPageProductRecords(page.id);
         const sectionNames = new Set([
             ...(pageSections[page.id] ?? []),
             ...records.map(record => record.category)
@@ -1669,38 +1698,79 @@ async function startAdmin() {
         }
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving…';
+        let catalogSaved = false;
         try {
             const imageUrl = values.imageFile
                 ? await uploadCatalogImage(values.imageFile, values.name)
                 : catalog[record.key]?.imageUrl ?? record.imageUrl;
-            const category = catalog[record.key]?.category ?? record.category;
-            const productOverride = {
-                product_key: record.key,
-                name: values.name,
-                price: values.price,
-                available: values.available,
-                image_url: imageUrl,
-                category,
-                updated_at: new Date().toISOString()
-            };
-            if (catalogDescriptionsAvailable) productOverride.description = values.description;
-            const { error } = await supabase.from(TABLE).upsert(productOverride);
+            const sourcePageId = pageSelect.value;
+            const otherPageId = PAGES.find(page => page.id !== sourcePageId)?.id;
+            const targetRecords = [
+                record,
+                ...(values.imageFile && otherPageId
+                    ? getMatchingPageProductRecords(record, sourcePageId, otherPageId)
+                    : [])
+            ];
+            const updatedAt = new Date().toISOString();
+            const savedProducts = targetRecords.map(targetRecord => {
+                const isCurrentRecord = targetRecord.key === record.key;
+                const existing = catalog[targetRecord.key];
+                const productOverride = {
+                    product_key: targetRecord.key,
+                    name: isCurrentRecord ? values.name : existing?.name ?? targetRecord.name,
+                    price: isCurrentRecord ? values.price : existing?.price ?? targetRecord.price,
+                    available: isCurrentRecord ? values.available : existing?.available ?? true,
+                    image_url: imageUrl,
+                    category: existing?.category ?? targetRecord.category,
+                    updated_at: updatedAt
+                };
+                if (catalogDescriptionsAvailable) {
+                    productOverride.description = isCurrentRecord
+                        ? values.description
+                        : existing?.description ?? targetRecord.description ?? '';
+                }
+                return { record: targetRecord, productOverride };
+            });
+            const { error } = await supabase.from(TABLE).upsert(
+                savedProducts.map(product => product.productOverride)
+            );
             if (error) throw error;
-            catalog[record.key] = {
-                name: values.name,
-                price: values.price,
-                available: values.available,
-                imageUrl,
-                description: catalogDescriptionsAvailable
-                    ? values.description
-                    : catalog[record.key]?.description ?? record.description ?? '',
-                category
-            };
+            catalogSaved = true;
+            savedProducts.forEach(({ record: savedRecord, productOverride }) => {
+                catalog[savedRecord.key] = {
+                    name: productOverride.name,
+                    price: Number(productOverride.price),
+                    available: productOverride.available,
+                    imageUrl: productOverride.image_url,
+                    description: productOverride.description
+                        ?? catalog[savedRecord.key]?.description
+                        ?? savedRecord.description
+                        ?? '',
+                    category: productOverride.category
+                };
+            });
             drafts.delete(record.key);
-            setStatus(`Saved "${values.name}".`);
+            if (values.imageFile) {
+                const stockProductKeys = [...new Set(targetRecords.flatMap(targetRecord => [
+                    targetRecord.key,
+                    getCakesPageEquivalentStockKey(targetRecord.key)
+                ]))];
+                const { error: stockImageError } = await supabase
+                    .from('cakes_current_stock')
+                    .update({ image_url: imageUrl })
+                    .in('product_key', stockProductKeys);
+                if (stockImageError) throw stockImageError;
+            }
+            setStatus(values.imageFile
+                ? `Saved "${values.name}" on ${targetRecords.length > 1 ? 'both customer pages' : 'the selected customer page'} and updated Current Stock where the item is stocked.`
+                : `Saved "${values.name}".`);
             renderProducts();
         } catch (err) {
-            setStatus(err instanceof Error ? err.message : 'Could not save product.', true);
+            const message = getErrorMessage(err, 'Could not save product.');
+            setStatus(catalogSaved
+                ? `Saved "${values.name}" on the customer page(s), but could not finish updating Current Stock: ${message}`
+                : message, true);
+            if (catalogSaved) renderProducts();
             saveBtn.disabled = false;
             saveBtn.textContent = 'Save';
         }
