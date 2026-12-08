@@ -92,7 +92,23 @@
             text-align: left;
         }
         .admin-profile-logout:hover { background: #7a2c2c; }
-        .preview-links { display: flex; flex-wrap: wrap; gap: 10px; }
+        .preview-links {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .preview-links a {
+            display: flex;
+            min-width: 0;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: clamp(0.68rem, 3vw, 0.8rem);
+            text-align: center;
+            white-space: nowrap;
+        }
         .preview-links a, button {
             border: 0;
             border-radius: 9px;
@@ -326,7 +342,7 @@
             font: inherit;
             font-size: 0.9rem;
         }
-        #toggle-hidden-products { background: #668271; }
+        #toggle-hidden-products { padding: 8px 11px; background: #668271; font-size: 0.78rem; }
         #toggle-hidden-products:hover { background: #4c6857; }
         #reset-all { background: #9b3d3d; }
         #reset-all:hover { background: #7a2c2c; }
@@ -613,6 +629,63 @@
         .btn-add-product { background: #7b5ea7; margin-top: 4px; }
         .btn-add-product:hover { background: #5e4480; }
         .admin-product-row { background: #fdf8ff; }
+        .shop-management-content {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            align-items: start;
+            gap: 8px;
+            padding: 10px;
+        }
+        .shop-management-content > .preview-links {
+            grid-column: 1 / -1;
+            margin: 0 0 4px;
+        }
+        .shop-management-content > details {
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid #d6e5d9;
+            border-radius: 10px;
+            background: #fff;
+            box-shadow: none;
+        }
+        .shop-management-content > details[open] { grid-column: 1 / -1; }
+        .shop-management-content > details > summary {
+            display: flex;
+            min-height: 48px;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            padding: 7px 4px;
+            border-radius: 8px;
+            background: #e8f5ee;
+            color: #2e6c45;
+            text-align: center;
+        }
+        .shop-management-content > details > summary h2 {
+            min-width: 0;
+            margin: 0;
+            font-size: clamp(0.68rem, 1.4vw, 0.78rem);
+            line-height: 1.15;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+        .shop-management-content > details > summary::after {
+            flex: 0 0 auto;
+            font-size: 0.9rem;
+        }
+        .shop-management-content > details[open] > summary {
+            min-height: 0;
+            justify-content: space-between;
+            padding: 10px 12px;
+            text-align: left;
+        }
+        .shop-management-content > details[open] > summary h2 {
+            font-size: 0.95rem;
+            text-align: left;
+        }
+        .shop-management-content > details button { padding: 8px 10px; font-size: 0.78rem; }
         @media (max-width: 800px) {
             .product-category-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
             .product-preview-image { height: 180px; aspect-ratio: auto; }
@@ -681,12 +754,12 @@
                 <summary><h2>Shop Management</h2></summary>
                 <div class="shop-management-content">
                     <nav class="preview-links" aria-label="Customer catalog previews">
-                        <a href="./cakes.html" target="_blank" rel="noopener">Preview Cakes page</a>
-                        <a href="./order-cakes.html" target="_blank" rel="noopener">Preview Order Cakes</a>
+                        <a href="./cakes.html" target="_blank" rel="noopener" aria-label="Preview Cakes page">Cakes</a>
+                        <a href="./order-cakes.html" target="_blank" rel="noopener" aria-label="Preview Order Cakes page">Order Cakes</a>
                     </nav>
 
             <details class="shop-availability" aria-labelledby="shop-availability-title">
-                <summary><h2 id="shop-availability-title" tabindex="-1">Shop order acceptance</h2></summary>
+                <summary><h2 id="shop-availability-title" tabindex="-1">Shop orders</h2></summary>
                 <div class="shop-availability-content">
                     <div>
                     <p id="shop-order-state" role="status" aria-live="polite"></p>
@@ -697,7 +770,7 @@
             </details>
 
             <details class="shop-management-subsection" id="cakes-orders-settings">
-                <summary><h2 id="cakes-orders-title">🔔 Cakes orders</h2></summary>
+                <summary><h2 id="cakes-orders-title">🔔 Orders</h2></summary>
                 <section class="cakes-orders-section" aria-labelledby="cakes-orders-title">
                 <div class="cakes-orders-toolbar">
                     <div>
@@ -720,7 +793,7 @@
             </details>
 
             <details class="cakes-discount-section">
-                <summary><h2>🎉 Cakes page discount</h2></summary>
+                <summary><h2>🎉 Discount</h2></summary>
                 <div class="cakes-discount-content">
                     <p class="cakes-discount-state">Applies to priced products on the Cakes page only. It starts when activated and expires automatically; customers see a countdown. Price-on-request products are excluded.</p>
                     <p class="cakes-discount-state">Before first use, apply <a href="./supabase-cakes-promotions.sql" target="_blank" rel="noopener">the promotion table SQL</a> in the Supabase SQL editor.</p>
@@ -747,7 +820,7 @@
             </details>
 
             <details class="add-category-section">
-                <summary><h2>＋ Add New Category</h2></summary>
+                <summary><h2>＋ Category</h2></summary>
                 <form id="add-category-form" class="add-category-form">
                     <label class="field" for="new-category-name">Category name *
                         <input id="new-category-name" type="text" maxlength="120" required placeholder="e.g. Seasonal Specials">
@@ -764,7 +837,7 @@
             </details>
 
             <details class="add-product-section">
-                <summary><h2>✦ Add New Product</h2></summary>
+                <summary><h2>✦ Product</h2></summary>
                 <form id="add-product-form">
                     <div class="add-product-grid">
                         <label class="field">Product name *
@@ -808,7 +881,7 @@
             </details>
 
             <details class="toolbar" aria-label="Catalog controls">
-                <summary><h2>Catalog controls</h2></summary>
+                <summary><h2>Catalog</h2></summary>
                 <div class="toolbar-controls">
                     <label for="catalog-page">Customer page
                         <select id="catalog-page">
@@ -822,7 +895,7 @@
             </details>
 
             <details class="section-visibility" aria-labelledby="section-visibility-title">
-                <summary><h2 id="section-visibility-title">Page section visibility</h2></summary>
+                <summary><h2 id="section-visibility-title">Page sections</h2></summary>
                 <div class="section-visibility-content">
                     <p>Hide or show a whole section on the selected customer page. Individual product settings remain unchanged.</p>
                     <div id="section-list" aria-live="polite"></div>
