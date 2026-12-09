@@ -59,23 +59,11 @@
             max-width: 1200px;
             margin: 0 auto;
         }
-        .stock-hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
         .stock-hero h1 {
             margin: 0;
             font-size: clamp(1.45rem, 4vw, 2.4rem);
             line-height: 1.2;
         }
-        .back-link {
-            flex-shrink: 0;
-            padding: 10px 16px;
-            border: 1px solid rgba(255,255,255,0.65);
-            border-radius: 999px;
-            color: #fff;
-            font-size: 0.82rem;
-            font-weight: 600;
-            text-decoration: none;
-        }
-        .back-link:hover { background: rgba(255,255,255,0.14); }
         .stock-main {
             width: 92%;
             max-width: 1200px;
@@ -684,6 +672,20 @@
             cursor: pointer;
         }
         .stock-remove-lot:disabled { opacity: 0.65; cursor: wait; }
+        .stock-return-lot {
+            margin: 8px 0 0 8px;
+            padding: 6px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: #fff;
+            color: #144628;
+            font: inherit;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .stock-return-lot[hidden] { display: none; }
+        .stock-return-lot:disabled { opacity: 0.65; cursor: wait; }
         .stock-manage-form {
             display: flex;
             flex-direction: column;
@@ -846,7 +848,6 @@
         @media (max-width: 480px) {
             .stock-hero { padding: 22px 4%; }
             .stock-hero-inner { align-items: flex-start; }
-            .back-link { padding: 8px 12px; font-size: 0.75rem; }
             .stock-main { width: 95%; padding-top: 22px; }
             .stock-grid { gap: 12px; }
             .stock-card-media { height: 150px; }
@@ -900,10 +901,6 @@
     <header class="stock-hero">
         <div class="stock-hero-inner">
             <h1>Current Shop Stock</h1>
-            <nav class="stock-hero-links" aria-label="Page links">
-                <a class="back-link" href="./missing-items.html">Missing Items</a>
-                <a class="back-link" href="./order-cakes.html?v=missing-items-20261208">Order Cakes</a>
-            </nav>
         </div>
     </header>
 
@@ -987,6 +984,7 @@
     </main>
 
     <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1566,6 +1564,8 @@
                     lotElement.classList.toggle('age2', ageDetails.dayClass === 2);
                     lotElement.classList.toggle('expired', ageDetails.expired);
                     statusElement.textContent = label;
+                    const returnButton = lotElement.querySelector('.stock-return-lot');
+                    if (returnButton) returnButton.hidden = !ageDetails.expired;
                     if (!ageDetails.expired) freshProducts.add(productKey);
                 });
 
@@ -2029,6 +2029,23 @@
                 return details;
             }
 
+            async function moveLotToReturns(item, lot, button) {
+                if (!window.confirm(`Move this expired lot of ${formatQuantity(lot.quantity)} ${item.name} to Return Items? It will be subtracted from current stock.`)) {
+                    return;
+                }
+                button.disabled = true;
+                status.classList.remove('error');
+                status.textContent = `Moving this ${item.name} lot to Return Items…`;
+                try {
+                    await requestStockAction('move-lot-to-returns', { lotId: lot.lot_id });
+                    await loadStock(`${formatQuantity(lot.quantity)} expired ${item.name} moved to Return Items.`);
+                } catch (error) {
+                    status.classList.add('error');
+                    status.textContent = error instanceof Error ? error.message : `Could not move this ${item.name} lot.`;
+                    button.disabled = false;
+                }
+            }
+
             async function removeLot(item, lot, button) {
                 if (!window.confirm(`Remove this lot of ${formatQuantity(lot.quantity)} from ${item.name} and subtract it from current stock? This cannot be undone.`)) {
                     return;
@@ -2178,6 +2195,13 @@
                                 removeButton.setAttribute('aria-label', `Remove ${formatQuantity(lot.quantity)} from ${item.name} stock`);
                                 removeButton.addEventListener('click', () => removeLot(item, lot, removeButton));
                                 lotElement.append(removeButton);
+                                const returnButton = document.createElement('button');
+                                returnButton.className = 'stock-return-lot';
+                                returnButton.type = 'button';
+                                returnButton.hidden = true;
+                                returnButton.textContent = '↩ Move to Return Items';
+                                returnButton.addEventListener('click', () => moveLotToReturns(item, lot, returnButton));
+                                lotElement.append(returnButton);
                             }
                             lotsContainer.append(lotElement);
                         });

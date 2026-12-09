@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Return Items | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            font-family: 'Poppins', sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 24px;
+            background: #f0f7f3;
+            color: #1a3d2b;
+            text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a {
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .stock-hero {
+            padding: 28px 4%;
+            background: linear-gradient(135deg, #144628, #2e8b57);
+            color: #fff;
+        }
+        .stock-hero-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .stock-hero h1 {
+            margin: 0;
+            font-size: clamp(1.45rem, 4vw, 2.4rem);
+            line-height: 1.2;
+        }
+        .return-main {
+            width: 92%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px 0 56px;
+        }
+        .return-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .return-status { margin: 0; color: #4a7c5e; font-size: 0.86rem; }
+        .return-status.error { color: #b42318; }
+        .refresh-button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: #2e8b57;
+            color: #fff;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .refresh-button:hover { background: #1e6b40; }
+        .refresh-button:disabled { opacity: 0.6; cursor: wait; }
+        .return-summary { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+        .return-summary-card {
+            flex: 1;
+            min-width: 140px;
+            padding: 16px 20px;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+        }
+        .return-summary-card h3 {
+            margin: 0 0 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #668271;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .return-summary-value {
+            display: block;
+            font-size: 1.45rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+        .return-summary-sub { display: block; margin-top: 3px; font-size: 0.72rem; color: #668271; }
+        .return-filter-bar, .date-range-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+        .filter-btn, .date-preset-btn {
+            padding: 7px 16px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 999px;
+            background: #fff;
+            color: #4a7c5e;
+            font: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .date-preset-btn { padding: 6px 13px; font-size: 0.76rem; }
+        .filter-btn:hover, .date-preset-btn:hover { background: #e8f5ee; }
+        .filter-btn.active { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+        .date-preset-btn.active { background: #1a3d2b; color: #fff; border-color: #1a3d2b; }
+        .date-range-label { font-size: 0.78rem; font-weight: 600; color: #668271; white-space: nowrap; }
+        .date-preset-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        .date-custom-inputs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .date-custom-inputs[hidden] { display: none; }
+        .date-custom-inputs input[type="date"] {
+            padding: 6px 10px;
+            border: 1.5px solid #c8e6d2;
+            border-radius: 8px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.78rem;
+            outline-color: #2e8b57;
+            min-width: 0;
+            max-width: 150px;
+        }
+        .date-custom-inputs span { font-size: 0.76rem; color: #668271; }
+        .return-search {
+            display: block;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto 20px;
+            padding: 12px 18px;
+            border: 1px solid #d5e7db;
+            border-radius: 999px;
+            background: #fff;
+            color: #1a3d2b;
+            font: inherit;
+            font-size: 0.9rem;
+            outline-color: #2e8b57;
+        }
+        .return-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            align-items: start;
+            gap: 22px;
+        }
+        .return-card {
+            min-width: 0;
+            overflow: hidden;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .return-card-media {
+            position: relative;
+            height: 190px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #e8f5ee, #c8e6d2);
+        }
+        .return-card-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .return-card-placeholder { display: grid; place-items: center; color: #4a7c5e; font-size: 3rem; }
+        .return-qty-badge {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(26,61,43,0.82);
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            pointer-events: none;
+        }
+        .return-card.is-refunded .return-card-media { opacity: 0.6; }
+        .return-card-info { padding: 14px; }
+        .return-card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        .return-card-title h2 {
+            min-width: 0;
+            margin: 0;
+            font-size: 0.98rem;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+        .return-total {
+            flex: 0 0 auto;
+            color: #8b1a0b;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            background: #fff5f4;
+            border-radius: 6px;
+            padding: 2px 7px;
+            white-space: nowrap;
+        }
+        .return-card.is-refunded .return-total { background: #e8f5ee; color: #2e8b57; }
+        .return-details { margin-top: 12px; border-top: 1px solid #e6efe9; }
+        .return-details summary {
+            padding: 10px 0 2px;
+            color: #2e8b57;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .return-history { display: grid; gap: 4px; margin-top: 8px; padding: 9px 10px; border-radius: 8px; background: #f7faf8; font-size: 0.74rem; color: #668271; }
+        .return-history strong { color: #1a3d2b; }
+        .refund-lot-btn {
+            margin-top: 6px;
+            padding: 4px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: #e8f5ee;
+            color: #1a6b3a;
+            font: inherit;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .refund-lot-btn:hover { background: #c8e6d2; }
+        .refund-lot-btn:disabled { opacity: 0.5; cursor: wait; }
+        .refunded-badge {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 7px;
+            border-radius: 5px;
+            background: #e8f5ee;
+            color: #2e8b57;
+            font-size: 0.68rem;
+            font-weight: 700;
+        }
+        .return-empty {
+            grid-column: 1 / -1;
+            margin: 0;
+            padding: 30px 18px;
+            border-radius: 12px;
+            background: #fff;
+            color: #668271;
+            text-align: center;
+        }
+        @media (max-width: 1000px) { .return-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+        @media (max-width: 700px) {
+            .stock-hero-inner { align-items: flex-start; flex-direction: column; }
+            .return-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+            .return-card-media { height: 160px; }
+            .return-card-info { padding: 11px; }
+            .return-card-title { flex-direction: column; align-items: flex-start; gap: 4px; }
+            .return-card-title h2 { font-size: 0.88rem; }
+        }
+        @media (max-width: 480px) {
+            .stock-hero { padding: 22px 4%; }
+            .return-main { width: 95%; padding-top: 22px; }
+            .return-summary { gap: 10px; }
+            .return-summary-card { padding: 12px 14px; }
+            .return-summary-value { font-size: 1.2rem; }
+            .date-custom-inputs input[type="date"] { max-width: 130px; }
+        }
+        @media (max-width: 360px) {
+            .return-grid { grid-template-columns: 1fr; }
+            .return-card-media { height: 190px; }
+        }
+    </style>
+</head>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account on Order Cakes, then return here.</p>
+        <a href="./order-cakes.html" target="_blank" rel="noopener">Sign in on Order Cakes</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
+
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Return Items</h1>
+        </div>
+    </header>
+
+    <main class="return-main">
+        <div class="return-toolbar">
+            <p class="return-status" id="returnItemsStatus" role="status" aria-live="polite">Loading return items…</p>
+            <button class="refresh-button" id="refreshReturnItems" type="button">Refresh</button>
+        </div>
+        <div class="return-summary" id="returnSummary" hidden>
+            <div class="return-summary-card">
+                <h3>Total return items</h3>
+                <strong class="return-summary-value" id="summaryEntries">0</strong>
+                <span class="return-summary-sub">Return entries</span>
+            </div>
+            <div class="return-summary-card">
+                <h3>Total items</h3>
+                <strong class="return-summary-value" id="summaryQty">0</strong>
+                <span class="return-summary-sub">Total quantity</span>
+            </div>
+            <div class="return-summary-card">
+                <h3>Total price</h3>
+                <strong class="return-summary-value" id="summaryAmount">&#8377; 0</strong>
+                <span class="return-summary-sub" id="summaryAmountSub">Refunded amounts excluded</span>
+            </div>
+        </div>
+        <div class="return-filter-bar" id="returnFilterBar" role="group" aria-label="Filter return items">
+            <button class="filter-btn active" data-filter="active" type="button">Non refunded</button>
+            <button class="filter-btn" data-filter="refunded" type="button">Refunded</button>
+        </div>
+        <div class="date-range-bar" id="dateRangeBar">
+            <span class="date-range-label">Date:</span>
+            <div class="date-preset-group" role="group" aria-label="Date range presets">
+                <button class="date-preset-btn active" data-days="0" type="button">All time</button>
+                <button class="date-preset-btn" data-days="1" type="button">Today</button>
+                <button class="date-preset-btn" data-days="3" type="button">3 days</button>
+                <button class="date-preset-btn" data-days="7" type="button">7 days</button>
+                <button class="date-preset-btn" data-days="14" type="button">14 days</button>
+                <button class="date-preset-btn" data-days="30" type="button">30 days</button>
+                <button class="date-preset-btn" data-days="custom" type="button">Custom</button>
+            </div>
+            <div class="date-custom-inputs" id="dateCustomInputs" hidden>
+                <input type="date" id="dateFrom" aria-label="From date">
+                <span>to</span>
+                <input type="date" id="dateTo" aria-label="To date">
+            </div>
+        </div>
+        <input class="return-search" id="returnItemsSearch" type="search" placeholder="Search return items…" aria-label="Search return items" autocomplete="off">
+        <section class="return-grid" id="returnItemsGrid" aria-label="Return items"></section>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+        const supabase = createClient('https://flsfsjtyfrpdbhyauxeg.supabase.co', 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy');
+        const TABLE = 'cakes_return_item_lots';
+
+        const status = document.getElementById('returnItemsStatus');
+        const refreshButton = document.getElementById('refreshReturnItems');
+        const searchInput = document.getElementById('returnItemsSearch');
+        const grid = document.getElementById('returnItemsGrid');
+        const summary = document.getElementById('returnSummary');
+        const summaryEntries = document.getElementById('summaryEntries');
+        const summaryQty = document.getElementById('summaryQty');
+        const summaryAmount = document.getElementById('summaryAmount');
+        const summaryAmountSub = document.getElementById('summaryAmountSub');
+        const dateFromInput = document.getElementById('dateFrom');
+        const dateToInput = document.getElementById('dateTo');
+        let lots = [];
+        let currentFilter = 'active';
+        let dateRange = { days: 0, from: null, to: null };
+
+        const localDateStr = d => d.toLocaleDateString('en-CA');
+        const formatQuantity = v => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+        const formatMoney = v => `₹ ${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+        const formatTimestamp = v => {
+            const date = new Date(v);
+            return Number.isNaN(date.getTime()) ? 'Unavailable'
+                : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+        };
+
+        dateFromInput.value = localDateStr(new Date(Date.now() - 6 * 86400000));
+        dateToInput.value = localDateStr(new Date());
+
+        function getActiveDateWindow() {
+            if (dateRange.days === 0) return null;
+            if (dateRange.days === 'custom') {
+                const from = dateRange.from ? new Date(`${dateRange.from}T00:00:00`) : null;
+                const to = dateRange.to ? new Date(`${dateRange.to}T23:59:59.999`) : null;
+                return { from, to };
+            }
+            const to = new Date(); to.setHours(23, 59, 59, 999);
+            const from = new Date(); from.setHours(0, 0, 0, 0);
+            from.setDate(from.getDate() - (dateRange.days - 1));
+            return { from, to };
+        }
+
+        document.getElementById('dateRangeBar').addEventListener('click', event => {
+            const btn = event.target.closest('.date-preset-btn');
+            if (!btn) return;
+            const days = btn.dataset.days === 'custom' ? 'custom' : Number(btn.dataset.days);
+            dateRange = days === 'custom'
+                ? { days, from: dateFromInput.value || null, to: dateToInput.value || null }
+                : { days, from: null, to: null };
+            document.querySelectorAll('.date-preset-btn').forEach(b => b.classList.toggle('active', b === btn));
+            document.getElementById('dateCustomInputs').hidden = days !== 'custom';
+            renderLots();
+        });
+
+        function onCustomDateChange() {
+            dateRange = { days: 'custom', from: dateFromInput.value || null, to: dateToInput.value || null };
+            renderLots();
+        }
+        dateFromInput.addEventListener('change', onCustomDateChange);
+        dateToInput.addEventListener('change', onCustomDateChange);
+
+        document.getElementById('returnFilterBar').addEventListener('click', event => {
+            const btn = event.target.closest('.filter-btn');
+            if (!btn) return;
+            currentFilter = btn.dataset.filter;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+            renderLots();
+        });
+
+        function requestAction(name, ownerEvent) {
+            return new Promise((resolve, reject) => {
+                const timeout = window.setTimeout(() => {
+                    reject(new Error('Return Items service did not respond. Refresh the page and try again.'));
+                }, 15000);
+                document.dispatchEvent(new CustomEvent(ownerEvent ?? `cakes-return-items:${name}`, {
+                    detail: {
+                        resolve(value) { window.clearTimeout(timeout); resolve(value); },
+                        reject(error) { window.clearTimeout(timeout); reject(error); }
+                    }
+                }));
+            });
+        }
+
+        function placeholder() {
+            const el = document.createElement('div');
+            el.className = 'return-card-image return-card-placeholder';
+            el.setAttribute('aria-hidden', 'true');
+            el.textContent = '🎂';
+            return el;
+        }
+
+        async function refundLot(lot, btn) {
+            if (!confirm('Mark this return as refunded? Its amount will be removed from the total.')) return;
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            const refundedAt = new Date().toISOString();
+            const { error } = await supabase.from(TABLE).update({ refunded_at: refundedAt }).eq('lot_id', lot.lot_id);
+            if (error) {
+                btn.disabled = false;
+                btn.textContent = '✔ Mark Refunded';
+                alert('Could not mark as refunded: ' + error.message);
+                return;
+            }
+            lots = lots.map(l => l.lot_id === lot.lot_id ? { ...l, refunded_at: refundedAt } : l);
+            renderLots();
+        }
+
+        function visibleLots() {
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            const win = getActiveDateWindow();
+            return lots.filter(lot => {
+                if (currentFilter === 'refunded' ? !lot.refunded_at : lot.refunded_at) return false;
+                if (query && !lot.name.toLocaleLowerCase().includes(query)) return false;
+                if (win) {
+                    const ts = Date.parse(lot.recorded_at);
+                    if (win.from && ts < win.from.getTime()) return false;
+                    if (win.to && ts > win.to.getTime()) return false;
+                }
+                return true;
+            });
+        }
+
+        function buildCard(lot) {
+            const refunded = Boolean(lot.refunded_at);
+            const amount = Number(lot.quantity) * Number(lot.price || 0);
+            const card = document.createElement('article');
+            card.className = 'return-card' + (refunded ? ' is-refunded' : '');
+
+            const media = document.createElement('div');
+            media.className = 'return-card-media';
+            if (lot.image_url) {
+                const img = document.createElement('img');
+                img.className = 'return-card-image';
+                img.src = lot.image_url;
+                img.alt = lot.name;
+                img.loading = 'lazy';
+                img.addEventListener('error', () => img.replaceWith(placeholder()), { once: true });
+                media.append(img);
+            } else {
+                media.append(placeholder());
+            }
+            const badge = document.createElement('span');
+            badge.className = 'return-qty-badge';
+            badge.textContent = `📦 ${formatQuantity(lot.quantity)}`;
+            media.append(badge);
+
+            const info = document.createElement('div');
+            info.className = 'return-card-info';
+            const titleRow = document.createElement('div');
+            titleRow.className = 'return-card-title';
+            const name = document.createElement('h2');
+            name.textContent = lot.name;
+            const total = document.createElement('span');
+            total.className = 'return-total';
+            total.textContent = refunded ? '✔ Refunded' : (amount > 0 ? formatMoney(amount) : `📦 ${formatQuantity(lot.quantity)}`);
+            titleRow.append(name, total);
+
+            const details = document.createElement('details');
+            details.className = 'return-details';
+            const sum = document.createElement('summary');
+            sum.textContent = 'More · entry history';
+            const history = document.createElement('div');
+            history.className = 'return-history';
+            const qty = document.createElement('strong');
+            qty.textContent = `${formatQuantity(lot.quantity)} item(s)${amount > 0 ? ` · ${formatMoney(amount)}` : ''}`;
+            const entry = document.createElement('span');
+            entry.textContent = `Old entry date: ${lot.stock_added_at ? formatTimestamp(lot.stock_added_at) : 'Unavailable'}`;
+            const moved = document.createElement('span');
+            moved.textContent = `Moved to returns: ${formatTimestamp(lot.recorded_at)}`;
+            history.append(qty, entry, moved);
+            if (refunded) {
+                const done = document.createElement('span');
+                done.className = 'refunded-badge';
+                done.textContent = `✔ Refunded ${formatTimestamp(lot.refunded_at)}`;
+                history.append(done);
+            } else {
+                const btn = document.createElement('button');
+                btn.className = 'refund-lot-btn';
+                btn.type = 'button';
+                btn.textContent = '✔ Mark Refunded';
+                btn.addEventListener('click', () => refundLot(lot, btn));
+                history.append(btn);
+            }
+            details.append(sum, history);
+            info.append(titleRow, details);
+            card.append(media, info);
+            return card;
+        }
+
+        function renderLots() {
+            const shown = visibleLots();
+            const totalQty = shown.reduce((s, l) => s + Number(l.quantity), 0);
+            const totalAmount = shown.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+            summaryEntries.textContent = shown.length.toLocaleString('en-IN');
+            summaryQty.textContent = formatQuantity(totalQty);
+            summaryAmount.textContent = formatMoney(totalAmount);
+            summaryAmountSub.textContent = currentFilter === 'refunded' ? 'Refunded amount' : 'Refunded amounts excluded';
+            summary.hidden = !lots.length;
+            status.classList.remove('error');
+            status.textContent = `${shown.length} ${currentFilter === 'refunded' ? 'refunded' : 'non refunded'} return entr${shown.length === 1 ? 'y' : 'ies'}.`;
+
+            if (!shown.length) {
+                const empty = document.createElement('p');
+                empty.className = 'return-empty';
+                empty.textContent = lots.length ? 'No return items match the current filters.' : 'No items have been moved to Return Items yet.';
+                grid.replaceChildren(empty);
+                return;
+            }
+            grid.replaceChildren(...shown.map(buildCard));
+        }
+
+        async function loadLots() {
+            refreshButton.disabled = true;
+            status.classList.remove('error');
+            status.textContent = 'Loading return items…';
+            try {
+                lots = (await requestAction('load')).lots;
+                renderLots();
+            } catch (error) {
+                lots = [];
+                summary.hidden = true;
+                grid.replaceChildren();
+                status.classList.add('error');
+                status.textContent = `Could not load Return Items: ${error instanceof Error ? error.message : 'Unknown error'}. Apply supabase-cakes-return-items.sql before first use.`;
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        searchInput.addEventListener('input', renderLots);
+        refreshButton.addEventListener('click', loadLots);
+        document.addEventListener('cakes-return-items:auth-changed', loadLots);
+        loadLots();
+    </script>
+</body>
+</html>

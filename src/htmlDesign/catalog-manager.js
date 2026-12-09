@@ -2196,8 +2196,9 @@ function toStockError(error, fallback) {
 const isOrderCakesPage = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html');
 const isCurrentStockPage = location.pathname.toLocaleLowerCase().endsWith('/current-stock.html');
 const isMissingItemsPage = location.pathname.toLocaleLowerCase().endsWith('/missing-items.html');
+const isReturnItemsPage = location.pathname.toLocaleLowerCase().endsWith('/return-items.html');
 
-if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
+if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItemsPage) {
     async function hasStockAdminAccess() {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
@@ -2289,6 +2290,41 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
             window.setTimeout(() => {
                 document.dispatchEvent(new CustomEvent('cakes-missing-items:auth-changed'));
             }, 0);
+        });
+    }
+
+    if (isReturnItemsPage) {
+        supabase.auth.onAuthStateChange(() => {
+            window.setTimeout(() => {
+                document.dispatchEvent(new CustomEvent('cakes-return-items:auth-changed'));
+            }, 0);
+        });
+
+        document.addEventListener('cakes-return-items:load', async event => {
+            const { resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Sign in with an authorized admin account to view return items.');
+                }
+                const lots = [];
+                const pageSize = 1000;
+                for (let from = 0; ; from += pageSize) {
+                    const { data, error } = await supabase
+                        .from('cakes_return_item_lots')
+                        .select('lot_id, product_key, name, image_url, quantity, price, stock_added_at, refunded_at, recorded_at')
+                        .order('recorded_at', { ascending: false })
+                        .order('lot_id', { ascending: false })
+                        .range(from, from + pageSize - 1);
+                    if (error) throw error;
+                    const pageLots = data ?? [];
+                    lots.push(...pageLots);
+                    if (pageLots.length < pageSize) break;
+                }
+                resolve({ lots });
+            } catch (error) {
+                reject(toStockError(error, 'Could not load return items.'));
+            }
         });
     }
 
@@ -2576,6 +2612,26 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
             }
         });
 
+        document.addEventListener('cakes-stock:move-lot-to-returns', async event => {
+            const { lotId, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can move a stock lot to Return Items.');
+                }
+                if (typeof lotId !== 'string' || !lotId) {
+                    throw new Error('Select an expired stock lot to move.');
+                }
+                const { error } = await supabase.rpc('move_cakes_stock_lot_to_returns', {
+                    p_lot_id: lotId
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not move the stock lot to Return Items.'));
+            }
+        });
+
         document.addEventListener('cakes-stock:clear', async event => {
             const { resolve, reject } = event.detail ?? {};
             if (typeof resolve !== 'function' || typeof reject !== 'function') return;
@@ -2598,6 +2654,6 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage) {
 
 if (document.getElementById('catalog-manager')) {
     startAdmin();
-} else if (!isCurrentStockPage && !isMissingItemsPage) {
+} else if (!isCurrentStockPage && !isMissingItemsPage && !isReturnItemsPage) {
     applyCustomerCatalog().catch(err => console.error('Catalog error:', err));
 }

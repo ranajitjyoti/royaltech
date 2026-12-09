@@ -64,18 +64,6 @@
             font-size: clamp(1.45rem, 4vw, 2.4rem);
             line-height: 1.2;
         }
-        .hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
-        .back-link {
-            flex-shrink: 0;
-            padding: 9px 14px;
-            border: 1px solid rgba(255,255,255,0.65);
-            border-radius: 999px;
-            color: #fff;
-            font-size: 0.8rem;
-            font-weight: 600;
-            text-decoration: none;
-        }
-        .back-link:hover { background: rgba(255,255,255,0.14); }
         .missing-main {
             width: 92%;
             max-width: 1200px;
@@ -479,10 +467,6 @@
     <header class="stock-hero">
         <div class="stock-hero-inner">
             <h1>Missing Items</h1>
-            <nav class="hero-links" aria-label="Page links">
-                <a class="back-link" href="./current-stock.html">Current Stock</a>
-                <a class="back-link" href="./order-cakes.html">Order Cakes</a>
-            </nav>
         </div>
     </header>
 
@@ -541,6 +525,7 @@
     </main>
 
     <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
     <script type="module">
         import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
         const supabase = createClient('https://flsfsjtyfrpdbhyauxeg.supabase.co', 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy');
