@@ -93,6 +93,12 @@
         }
         .refresh-button:hover { background: #1e6b40; }
         .refresh-button:disabled { opacity: 0.6; cursor: wait; }
+        .missing-delete { margin-top: 24px; padding: 16px; border: 1px solid #f1c0bb; border-radius: 12px; background: #fff; }
+        .missing-delete[hidden] { display: none; }
+        .missing-delete p { margin: 0 0 10px; color: #684b0b; font-size: 0.8rem; }
+        .missing-delete button { background: #b42318; }
+        .missing-delete button:hover { background: #8d1d15; }
+        .missing-delete-status { margin-top: 10px !important; color: #1a3d2b !important; }
         .missing-note {
             margin: 0 0 16px;
             color: #668271;
@@ -478,9 +484,9 @@
         <div class="missing-summary" id="missingSummary" hidden>
             <details class="missing-summary-card summary-card-expandable" id="summaryAmountCard">
                 <summary>
-                    <h3>Total missing stock</h3>
+                    <h3 id="summaryAmountTitle">Total missing stock</h3>
                     <strong class="missing-summary-value" id="summaryAmount">&#8377; 0</strong>
-                    <span class="missing-summary-sub">Items with price data &middot; tap to expand</span>
+                    <span class="missing-summary-sub" id="summaryAmountDescription">Items with price data &middot; tap to expand</span>
                 </summary>
                 <div class="summary-wa-panel">
                     <p class="summary-wa-desc" id="summaryWaDesc"></p>
@@ -490,12 +496,12 @@
             <div class="missing-summary-card">
                 <h3>Total quantity</h3>
                 <strong class="missing-summary-value" id="summaryQty">0</strong>
-                <span class="missing-summary-sub">All recorded lots</span>
+                <span class="missing-summary-sub" id="summaryQtyDescription">Active lots in selected date range</span>
             </div>
             <div class="missing-summary-card">
                 <h3>Products</h3>
                 <strong class="missing-summary-value" id="summaryProducts">0</strong>
-                <span class="missing-summary-sub">Unique items missing</span>
+                <span class="missing-summary-sub" id="summaryProductsDescription">Unique items missing</span>
             </div>
         </div>
         <div class="missing-filter-bar" id="missingFilterBar" role="group" aria-label="Filter lots">
@@ -522,6 +528,11 @@
         </div>
         <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
         <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
+        <section class="missing-delete" id="missingDeleteSection" hidden>
+            <p id="missingDeleteDescription"></p>
+            <button class="refresh-button" id="deleteRefundedLots" type="button" disabled>Delete all refunded lots</button>
+            <p class="missing-delete-status" id="missingDeleteStatus" role="status" aria-live="polite"></p>
+        </section>
     </main>
 
     <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
@@ -539,8 +550,15 @@
         const summaryAmount = document.getElementById('summaryAmount');
         const summaryQty = document.getElementById('summaryQty');
         const summaryProducts = document.getElementById('summaryProducts');
+        const deleteSection = document.getElementById('missingDeleteSection');
+        const deleteButton = document.getElementById('deleteRefundedLots');
+        const deleteDescription = document.getElementById('missingDeleteDescription');
+        const deleteStatus = document.getElementById('missingDeleteStatus');
         let lots = [];
         let currentFilter = 'active';
+        let isLoading = false;
+        let isDeleting = false;
+        let hasLoadedLots = false;
         // dateRange: { days: number (0=all), from: Date|null, to: Date|null }
         let dateRange = { days: 0, from: null, to: null };
 
@@ -561,8 +579,8 @@
         function getActiveDateWindow() {
             if (dateRange.days === 0) return null; // no filter
             if (dateRange.days === 'custom') {
-                const from = dateRange.from ? new Date(dateRange.from) : null;
-                const to = dateRange.to ? new Date(dateRange.to) : null;
+                const from = dateRange.from ? new Date(`${dateRange.from}T00:00:00`) : null;
+                const to = dateRange.to ? new Date(`${dateRange.to}T00:00:00`) : null;
                 if (to) to.setHours(23, 59, 59, 999);
                 return { from, to };
             }
@@ -574,11 +592,17 @@
 
         function lotInWindow(lot, window) {
             if (!window) return true;
-            // For active lots use recorded_at; for refunded lots also check refunded_at
+            // Active lots use their recorded date; refunded lots use their refund date.
             const ts = Date.parse(lot.refunded_at || lot.recorded_at);
             if (window.from && ts < window.from.getTime()) return false;
             if (window.to && ts > window.to.getTime()) return false;
             return true;
+        }
+
+        function formatDateWindow(window) {
+            if (!window) return 'All time';
+            const formatDate = value => value.toLocaleDateString('en-IN', { dateStyle: 'medium' });
+            return `${window.from ? formatDate(window.from) : 'Beginning'} – ${window.to ? formatDate(window.to) : 'Present'}`;
         }
 
         function setDatePreset(days) {
@@ -588,7 +612,11 @@
             );
             const customInputs = document.getElementById('dateCustomInputs');
             customInputs.hidden = days !== 'custom';
-            if (days !== 'custom') renderLots();
+            if (days === 'custom') {
+                dateRange.from = dateFromInput.value || null;
+                dateRange.to = dateToInput.value || null;
+            }
+            renderLots();
         }
 
         document.getElementById('dateRangeBar').addEventListener('click', e => {
@@ -662,13 +690,23 @@
             return el;
         }
 
-        function updateStatus() {
-            const activeLots = lots.filter(l => !l.refunded_at);
-            const productCount = new Set(activeLots.map(l => l.product_key)).size;
-            const totalLots = activeLots.length;
-            status.textContent = `${productCount} product${productCount === 1 ? '' : 's'} · ${totalLots} active lot${totalLots === 1 ? '' : 's'}.`;
-            const totalQty = activeLots.reduce((s, l) => s + Number(l.quantity), 0);
-            const totalAmount = activeLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+        function summaryLots(dateLots) {
+            return dateLots.filter(lot => currentFilter === 'refunded' ? lot.refunded_at : !lot.refunded_at);
+        }
+
+        function updateStatus(selectedLots) {
+            const refunded = currentFilter === 'refunded';
+            const productCount = new Set(selectedLots.map(l => l.product_key)).size;
+            const totalLots = selectedLots.length;
+            status.textContent = `${productCount} product${productCount === 1 ? '' : 's'} · ${totalLots} ${refunded ? 'refunded' : 'active'} lot${totalLots === 1 ? '' : 's'}.`;
+            const totalQty = selectedLots.reduce((s, l) => s + Number(l.quantity), 0);
+            const totalAmount = selectedLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+            document.getElementById('summaryAmountTitle').textContent = refunded ? 'Total refunded value' : 'Total missing stock';
+            document.getElementById('summaryAmountDescription').textContent = refunded
+                ? 'Recorded item value, not actual payment · tap to expand'
+                : 'Items with price data · tap to expand';
+            document.getElementById('summaryQtyDescription').textContent = `${refunded ? 'Refunded' : 'Active'} lots in selected date range`;
+            document.getElementById('summaryProductsDescription').textContent = refunded ? 'Unique items refunded' : 'Unique items missing';
             summaryAmount.textContent = `₹ ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
             summaryQty.textContent = totalQty.toLocaleString('en-IN', { maximumFractionDigits: 3 });
             summaryProducts.textContent = productCount;
@@ -687,7 +725,6 @@
                 return;
             }
             lots = lots.map(l => l.lot_id === lotId ? { ...l, refunded_at: new Date().toISOString() } : l);
-            updateStatus();
             renderLots();
         }
 
@@ -729,17 +766,16 @@
         function renderLots() {
             const query = searchInput.value.trim().toLocaleLowerCase();
             const dateWin = getActiveDateWindow();
+            const dateLots = lots.filter(lot => lotInWindow(lot, dateWin));
+            const selectedLots = summaryLots(dateLots);
+            updateStatus(selectedLots);
+            deleteSection.hidden = currentFilter !== 'refunded';
+            deleteButton.disabled = isLoading || isDeleting || !hasLoadedLots || selectedLots.length === 0;
+            deleteDescription.textContent = `Delete ${selectedLots.length} refunded lot${selectedLots.length === 1 ? '' : 's'} for ${formatDateWindow(dateWin)}. Search does not limit deletion. Active lots are not deleted.`;
+            if (document.getElementById('summaryAmountCard').open) updateWhatsAppReport(selectedLots);
             const products = new Map();
-            const statusLots = currentFilter === 'all' ? lots
-                : currentFilter === 'refunded' ? lots.filter(l => l.refunded_at)
-                : lots.filter(l => !l.refunded_at);
-            // apply date window: for active lots filter by recorded_at; for refunded by refunded_at
-            const filteredLots = dateWin ? statusLots.filter(l => {
-                const ts = Date.parse(l.refunded_at ? l.refunded_at : l.recorded_at);
-                if (dateWin.from && ts < dateWin.from.getTime()) return false;
-                if (dateWin.to && ts > dateWin.to.getTime()) return false;
-                return true;
-            }) : statusLots;
+            const filteredLots = currentFilter === 'all' ? dateLots
+                : selectedLots;
             filteredLots.forEach(lot => {
                 let p = products.get(lot.product_key);
                 if (!p) {
@@ -755,6 +791,8 @@
                     bucket.refunded.push(lot);
                 } else {
                     bucket.active.push(lot);
+                }
+                if (!lot.refunded_at || currentFilter === 'refunded') {
                     p.total += Number(lot.quantity);
                     p.totalAmount += Number(lot.quantity) * Number(lot.price || 0);
                 }
@@ -769,7 +807,7 @@
                 empty.className = 'missing-empty';
                 empty.textContent = products.size
                     ? `No items match "${searchInput.value.trim()}".`
-                    : 'No lots have been recorded yet.';
+                    : lots.length ? 'No lots match the selected filters.' : 'No lots have been recorded yet.';
                 grid.replaceChildren(empty);
                 return;
             }
@@ -808,9 +846,9 @@
                 nameEl.textContent = product.name;
                 const totalEl = document.createElement('span');
                 totalEl.className = 'missing-total';
-                totalEl.title = 'Active total';
+                totalEl.title = currentFilter === 'refunded' ? 'Refunded item value at recorded prices' : 'Active total';
                 const allRefunded = [...product.lotsByType.values()].every(b => b.active.length === 0);
-                if (allRefunded) {
+                if (allRefunded && currentFilter !== 'refunded') {
                     totalEl.textContent = '✔ All refunded';
                     totalEl.style.cssText = 'background:#e8f5ee;color:#2e8b57;';
                 } else {
@@ -824,8 +862,9 @@
                 const details = document.createElement('details');
                 details.className = 'missing-details';
                 const summary = document.createElement('summary');
-                const totalActiveLots = [...product.lotsByType.values()].reduce((s, b) => s + b.active.length, 0);
-                summary.textContent = `More · ${totalActiveLots} active lot${totalActiveLots === 1 ? '' : 's'}`;
+                const countType = currentFilter === 'refunded' ? 'refunded' : 'active';
+                const totalShownLots = [...product.lotsByType.values()].reduce((s, b) => s + b[countType].length, 0);
+                summary.textContent = `More · ${totalShownLots} ${countType} lot${totalShownLots === 1 ? '' : 's'}`;
                 details.append(summary);
 
                 // — one collapsible section per lot_type
@@ -839,7 +878,7 @@
                     typeSection.className = `lot-type-section type-${lotType}`;
                     typeSection.open = true;
                     const typeSummary = document.createElement('summary');
-                    typeSummary.textContent = `${LOT_TYPE_LABEL[lotType] || lotType} · ${bucket.active.length} active`;
+                    typeSummary.textContent = `${LOT_TYPE_LABEL[lotType] || lotType} · ${bucket[countType].length} ${countType}`;
                     const lotList = document.createElement('div');
                     lotList.className = 'missing-lots';
                     bucket.active.forEach(lot => lotList.append(buildLotRow(lot)));
@@ -862,7 +901,7 @@
                 });
 
                 details.addEventListener('toggle', () => {
-                    summary.textContent = `${details.open ? 'Less' : 'More'} · ${totalActiveLots} active lot${totalActiveLots === 1 ? '' : 's'}`;
+                    summary.textContent = `${details.open ? 'Less' : 'More'} · ${totalShownLots} ${countType} lot${totalShownLots === 1 ? '' : 's'}`;
                 });
                 info.append(titleRow, details);
                 card.append(media, info);
@@ -872,7 +911,11 @@
         }
 
         async function loadMissingItems() {
+            if (isLoading || isDeleting) return;
+            isLoading = true;
+            hasLoadedLots = false;
             refreshButton.disabled = true;
+            deleteButton.disabled = true;
             status.classList.remove('error');
             status.textContent = 'Loading missing items…';
             try {
@@ -883,30 +926,34 @@
                 const result = await request('load');
                 if (!Array.isArray(result?.lots) || result.lots.some(lot =>
                     !lot
+                    || typeof lot.lot_id !== 'string'
+                    || !lot.lot_id
                     || typeof lot.product_key !== 'string'
                     || typeof lot.name !== 'string'
                     || typeof lot.image_url !== 'string'
                     || !Number.isFinite(Number(lot.quantity))
                     || Number(lot.quantity) <= 0
                     || !Number.isFinite(Date.parse(lot.recorded_at))
+                    || (lot.refunded_at && !Number.isFinite(Date.parse(lot.refunded_at)))
                 )) {
                     throw new Error('Missing Items returned invalid lot data.');
                 }
                 lots = result.lots;
+                hasLoadedLots = true;
                 renderLots();
-                updateStatus();
             } catch (error) {
                 status.classList.add('error');
                 status.textContent = `Could not load Missing Items: ${error instanceof Error ? error.message : 'Unknown error'}. Apply supabase-cakes-missing-items.sql before first use.`;
             } finally {
+                isLoading = false;
                 refreshButton.disabled = false;
+                deleteButton.disabled = !hasLoadedLots || currentFilter !== 'refunded' || !lots.some(lot => lot.refunded_at && lotInWindow(lot, getActiveDateWindow()));
             }
         }
 
-        function buildWhatsAppReport() {
-            const activeLots = lots.filter(l => !l.refunded_at);
+        function buildWhatsAppReport(selectedLots) {
             const productMap = new Map();
-            activeLots.forEach(l => {
+            selectedLots.forEach(l => {
                 const key = l.product_key;
                 if (!productMap.has(key)) productMap.set(key, { name: l.name, qty: 0, amount: 0 });
                 const p = productMap.get(key);
@@ -914,9 +961,12 @@
                 p.amount += Number(l.quantity) * Number(l.price || 0);
             });
             const date = new Date().toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
-            const totalQty = activeLots.reduce((s, l) => s + Number(l.quantity), 0);
-            const totalAmount = activeLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
-            let lines = [`*Missing Items Report*`, `Date: ${date}`, `Products: ${productMap.size} | Total Qty: ${totalQty}`, ``];
+            const dateWin = getActiveDateWindow();
+            const range = formatDateWindow(dateWin);
+            const totalQty = selectedLots.reduce((s, l) => s + Number(l.quantity), 0);
+            const totalAmount = selectedLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
+            const refunded = currentFilter === 'refunded';
+            let lines = [refunded ? '*Refunded Items Report*' : '*Missing Items Report*', `Date: ${date}`, `Range: ${range}`, `Products: ${productMap.size} | Total Qty: ${totalQty}`, ``];
             [...productMap.values()]
                 .sort((a, b) => a.name.localeCompare(b.name))
                 .forEach(p => {
@@ -924,15 +974,64 @@
                     lines.push(`- ${p.name}: ${p.qty}${amt}`);
                 });
             lines.push(``, `*Total: Rs ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}*`);
+            if (refunded) lines.push('Value based on recorded item prices; actual refund payment is not tracked.');
             return lines.join('\n');
+        }
+
+        function updateWhatsAppReport(selectedLots) {
+            const report = buildWhatsAppReport(selectedLots);
+            document.getElementById('summaryWaDesc').textContent = report;
+            const url = 'https://wa.me/918420290133?text=' + encodeURIComponent(report);
+            document.getElementById('summaryWaBtn').href = url;
         }
 
         document.getElementById('summaryAmountCard').addEventListener('toggle', function () {
             if (!this.open) return;
-            const report = buildWhatsAppReport();
-            document.getElementById('summaryWaDesc').textContent = report;
-            const url = 'https://wa.me/918420290133?text=' + encodeURIComponent(report);
-            document.getElementById('summaryWaBtn').href = url;
+            const dateWin = getActiveDateWindow();
+            updateWhatsAppReport(summaryLots(lots.filter(lot => lotInWindow(lot, dateWin))));
+        });
+
+        deleteButton.addEventListener('click', async () => {
+            if (isLoading || isDeleting || !hasLoadedLots || currentFilter !== 'refunded') return;
+            const dateWin = getActiveDateWindow();
+            const selected = lots.filter(lot => lot.refunded_at && lotInWindow(lot, dateWin));
+            if (!selected.length) return;
+            if (selected.some(lot => typeof lot.lot_id !== 'string' || !lot.lot_id)) {
+                deleteStatus.textContent = 'Cannot delete: some selected lots have invalid IDs. Refresh and try again.';
+                return;
+            }
+            if (!confirm(`Permanently delete ${selected.length} refunded lot${selected.length === 1 ? '' : 's'} for ${formatDateWindow(dateWin)}? Search does not limit deletion. Active lots will not be deleted. This cannot be undone.`)) return;
+            isDeleting = true;
+            deleteButton.disabled = true;
+            refreshButton.disabled = true;
+            deleteStatus.textContent = 'Deleting refunded lots…';
+            let deletedCount = 0;
+            try {
+                if (!await requestAccess()) throw new Error('Admin sign-in is required.');
+                const batchSize = 100;
+                for (let offset = 0; offset < selected.length; offset += batchSize) {
+                    const ids = selected.slice(offset, offset + batchSize).map(lot => lot.lot_id);
+                    let query = supabase.from(TABLE).delete().in('lot_id', ids).not('refunded_at', 'is', null);
+                    if (dateWin?.from) query = query.gte('refunded_at', dateWin.from.toISOString());
+                    if (dateWin?.to) query = query.lt('refunded_at', new Date(dateWin.to.getTime() + 1).toISOString());
+                    const { data, error } = await query.select('lot_id');
+                    if (error) throw error;
+                    if (!Array.isArray(data)) throw new Error('The server did not confirm which lots were deleted.');
+                    const deletedIds = new Set(data.map(lot => lot.lot_id));
+                    deletedCount += deletedIds.size;
+                    lots = lots.filter(lot => !deletedIds.has(lot.lot_id));
+                    if (deletedIds.size !== ids.length) throw new Error('Some lots were not deleted; they may have changed or you may lack permission.');
+                }
+                deleteStatus.textContent = `Deleted ${deletedCount} refunded lot${deletedCount === 1 ? '' : 's'}.`;
+            } catch (error) {
+                const message = error && typeof error.message === 'string' ? error.message : String(error);
+                deleteStatus.textContent = `Deletion incomplete (${deletedCount} confirmed deleted): ${message}. Check the refreshed list before retrying.`;
+            } finally {
+                isDeleting = false;
+                hasLoadedLots = false;
+                renderLots();
+                await loadMissingItems();
+            }
         });
 
         document.getElementById('missingFilterBar').addEventListener('click', e => {
