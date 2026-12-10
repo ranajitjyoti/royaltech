@@ -227,6 +227,15 @@
         }
         .refund-lot-btn:hover { background: #c8e6d2; }
         .refund-lot-btn:disabled { opacity: 0.5; cursor: wait; }
+        .missing-lot-edit > summary { padding: 6px 0 2px; color: #2e8b57; font-size: 0.72rem; cursor: pointer; }
+        .missing-lot-edit form { display: grid; gap: 8px; padding-top: 8px; }
+        .missing-lot-edit label { display: grid; gap: 3px; color: #4a7c5e; font-weight: 600; }
+        .missing-lot-edit input { width: 100%; min-width: 0; padding: 6px; border: 1px solid #c8e6d2; border-radius: 6px; color: #1a3d2b; font: inherit; }
+        .missing-lot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .missing-lot-actions button { padding: 6px 10px; border: 0; border-radius: 6px; background: #2e8b57; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+        .missing-lot-actions .remove-lot-btn { background: #b42318; }
+        .missing-lot-actions button:disabled { opacity: 0.5; cursor: wait; }
+        .missing-lot-edit-status { margin: 0; color: #b42318; }
         .refunded-badge {
             display: inline-block;
             margin-top: 4px;
@@ -558,6 +567,7 @@
         let currentFilter = 'active';
         let isLoading = false;
         let isDeleting = false;
+        let isSavingLot = false;
         let hasLoadedLots = false;
         // dateRange: { days: number (0=all), from: Date|null, to: Date|null }
         let dateRange = { days: 0, from: null, to: null };
@@ -698,6 +708,7 @@
             const refunded = currentFilter === 'refunded';
             const productCount = new Set(selectedLots.map(l => l.product_key)).size;
             const totalLots = selectedLots.length;
+            status.classList.remove('error');
             status.textContent = `${productCount} product${productCount === 1 ? '' : 's'} · ${totalLots} ${refunded ? 'refunded' : 'active'} lot${totalLots === 1 ? '' : 's'}.`;
             const totalQty = selectedLots.reduce((s, l) => s + Number(l.quantity), 0);
             const totalAmount = selectedLots.reduce((s, l) => s + Number(l.quantity) * Number(l.price || 0), 0);
@@ -736,6 +747,131 @@
             renderLots();
         }
 
+        function createLotEditor(lot) {
+            const details = document.createElement('details');
+            details.className = 'missing-lot-edit';
+            const heading = document.createElement('summary');
+            heading.textContent = 'More';
+            details.addEventListener('toggle', () => { heading.textContent = details.open ? 'Less' : 'More'; });
+            const form = document.createElement('form');
+            const quantityLabel = document.createElement('label');
+            quantityLabel.textContent = 'Quantity';
+            const quantity = document.createElement('input');
+            quantity.type = 'number';
+            quantity.required = true;
+            quantity.min = '0.001';
+            quantity.max = '999999999.999';
+            quantity.step = '0.001';
+            quantity.value = String(lot.quantity);
+            quantity.setAttribute('aria-label', `Quantity for ${lot.name} lot`);
+            quantityLabel.append(quantity);
+
+            const dateLabel = document.createElement('label');
+            dateLabel.textContent = 'Recorded date (device time)';
+            const date = document.createElement('input');
+            date.type = 'date';
+            date.required = true;
+            const recorded = new Date(lot.recorded_at);
+            const pad = value => String(value).padStart(2, '0');
+            const initialDate = `${recorded.getFullYear()}-${pad(recorded.getMonth() + 1)}-${pad(recorded.getDate())}`;
+            date.value = initialDate;
+            date.setAttribute('aria-label', `Recorded date for ${lot.name} lot`);
+            dateLabel.append(date);
+
+            const actions = document.createElement('div');
+            actions.className = 'missing-lot-actions';
+            const save = document.createElement('button');
+            save.type = 'submit';
+            save.textContent = 'Save changes';
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'remove-lot-btn';
+            remove.textContent = 'Remove lot';
+            const message = document.createElement('p');
+            message.className = 'missing-lot-edit-status';
+            message.setAttribute('role', 'status');
+            actions.append(save, remove);
+            form.append(quantityLabel, dateLabel, actions, message);
+            details.append(heading, form);
+
+            async function changeLot(removeLot) {
+                if (isLoading || isDeleting || isSavingLot || !hasLoadedLots) {
+                    message.textContent = 'Another operation is in progress. Try again after it finishes.';
+                    return;
+                }
+                let recordedAt = lot.recorded_at;
+                if (!removeLot) {
+                    if (!form.reportValidity() || !Number.isFinite(quantity.valueAsNumber) || quantity.valueAsNumber <= 0) {
+                        message.textContent = 'Enter a valid quantity greater than zero and a recorded date.';
+                        return;
+                    }
+                    if (date.value !== initialDate) {
+                        const [year, month, day] = date.value.split('-').map(Number);
+                        const updatedDate = new Date(recorded);
+                        updatedDate.setFullYear(year, month - 1, day);
+                        if (!Number.isFinite(updatedDate.getTime()) || updatedDate.getFullYear() !== year
+                            || updatedDate.getMonth() !== month - 1 || updatedDate.getDate() !== day) {
+                            message.textContent = 'Enter a valid recorded date.';
+                            return;
+                        }
+                        recordedAt = updatedDate.toISOString();
+                    }
+                } else if (!confirm(`Permanently remove this ${lot.name} missing-item lot? This cannot be undone and will not change current stock.`)) {
+                    return;
+                }
+
+                isSavingLot = true;
+                refreshButton.disabled = true;
+                deleteButton.disabled = true;
+                quantity.disabled = true;
+                date.disabled = true;
+                save.disabled = true;
+                remove.disabled = true;
+                message.textContent = removeLot ? 'Removing lot…' : 'Saving changes…';
+                try {
+                    if (!await requestAccess()) throw new Error('Admin sign-in is required.');
+                    let query = removeLot
+                        ? supabase.from(TABLE).delete()
+                        : supabase.from(TABLE).update({ quantity: quantity.valueAsNumber, recorded_at: recordedAt });
+                    query = query.eq('lot_id', lot.lot_id).is('refunded_at', null)
+                        .eq('quantity', lot.quantity).eq('recorded_at', lot.recorded_at);
+                    const { data, error } = await query.select('lot_id, quantity, recorded_at');
+                    if (error) throw error;
+                    if (!Array.isArray(data) || data.length !== 1 || data[0].lot_id !== lot.lot_id) {
+                        throw new Error('The lot changed or is no longer available. Refresh before trying again.');
+                    }
+                    if (!removeLot && (!Number.isFinite(Number(data[0].quantity)) || Number(data[0].quantity) <= 0
+                        || !Number.isFinite(Date.parse(data[0].recorded_at)))) {
+                        throw new Error('The server returned invalid lot data. Refresh to check the saved changes.');
+                    }
+                    lots = removeLot
+                        ? lots.filter(item => item.lot_id !== lot.lot_id)
+                        : lots.map(item => item.lot_id === lot.lot_id ? { ...item, quantity: data[0].quantity, recorded_at: data[0].recorded_at } : item);
+                    renderLots();
+                    status.classList.remove('error');
+                    status.textContent = removeLot ? 'Missing-item lot removed.' : 'Missing-item lot updated.';
+                } catch (error) {
+                    const reason = error && typeof error.message === 'string' ? error.message : String(error);
+                    message.textContent = `Could not ${removeLot ? 'remove' : 'update'} lot: ${reason}`;
+                    status.classList.add('error');
+                    status.textContent = message.textContent;
+                } finally {
+                    isSavingLot = false;
+                    refreshButton.disabled = false;
+                    deleteButton.disabled = !hasLoadedLots || currentFilter !== 'refunded'
+                        || !lots.some(item => item.refunded_at && lotInWindow(item, getActiveDateWindow()));
+                    quantity.disabled = false;
+                    date.disabled = false;
+                    save.disabled = false;
+                    remove.disabled = false;
+                }
+            }
+
+            form.addEventListener('submit', event => { event.preventDefault(); changeLot(false); });
+            remove.addEventListener('click', () => changeLot(true));
+            return details;
+        }
+
         function buildLotRow(lot) {
             const isRefunded = Boolean(lot.refunded_at);
             const lotType = lot.lot_type || 'missing';
@@ -758,7 +894,7 @@
                 refundBtn.type = 'button';
                 refundBtn.textContent = '✔ Mark Refunded';
                 refundBtn.addEventListener('click', () => refundLot(lot.lot_id, refundBtn));
-                row.append(refundBtn);
+                row.append(refundBtn, createLotEditor(lot));
             }
             return row;
         }
@@ -770,7 +906,7 @@
             const selectedLots = summaryLots(dateLots);
             updateStatus(selectedLots);
             deleteSection.hidden = currentFilter !== 'refunded';
-            deleteButton.disabled = isLoading || isDeleting || !hasLoadedLots || selectedLots.length === 0;
+            deleteButton.disabled = isLoading || isDeleting || isSavingLot || !hasLoadedLots || selectedLots.length === 0;
             deleteDescription.textContent = `Delete ${selectedLots.length} refunded lot${selectedLots.length === 1 ? '' : 's'} for ${formatDateWindow(dateWin)}. Search does not limit deletion. Active lots are not deleted.`;
             if (document.getElementById('summaryAmountCard').open) updateWhatsAppReport(selectedLots);
             const products = new Map();
@@ -911,7 +1047,7 @@
         }
 
         async function loadMissingItems() {
-            if (isLoading || isDeleting) return;
+            if (isLoading || isDeleting || isSavingLot) return;
             isLoading = true;
             hasLoadedLots = false;
             refreshButton.disabled = true;
@@ -992,7 +1128,7 @@
         });
 
         deleteButton.addEventListener('click', async () => {
-            if (isLoading || isDeleting || !hasLoadedLots || currentFilter !== 'refunded') return;
+            if (isLoading || isDeleting || isSavingLot || !hasLoadedLots || currentFilter !== 'refunded') return;
             const dateWin = getActiveDateWindow();
             const selected = lots.filter(lot => lot.refunded_at && lotInWindow(lot, dateWin));
             if (!selected.length) return;
@@ -1041,7 +1177,9 @@
         refreshButton.addEventListener('click', loadMissingItems);
         searchInput.addEventListener('input', renderLots);
         document.addEventListener('cakes-missing-items:auth-changed', loadMissingItems);
-        window.addEventListener('focus', loadMissingItems);
+        window.addEventListener('focus', () => {
+            if (!grid.querySelector('.missing-lot-edit[open]')) loadMissingItems();
+        });
         setFilter('active');
         loadMissingItems();
     </script>

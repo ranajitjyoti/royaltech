@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
-import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js';
+import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=challan-import-20261211';
 
 const SUPABASE_URL = 'https://flsfsjtyfrpdbhyauxeg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy';
@@ -2568,6 +2568,27 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
 
         document.addEventListener('cakes-stock:publish', handleStockMutation('replace'));
         document.addEventListener('cakes-stock:add', handleStockMutation('add'));
+        document.addEventListener('cakes-stock:import-challan', async event => {
+            const { documentHash, orderNumber, deliveryDate, items, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Sign in with an authorized admin account before importing stock.');
+                }
+                const { error } = await supabase.rpc('import_cakes_challan', {
+                    p_document_hash: documentHash,
+                    p_order_number: orderNumber,
+                    p_delivery_date: deliveryDate,
+                    p_items: items
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                console.error('Could not import challan:', error);
+                reject(toStockError(error, 'Could not import this challan.'));
+            }
+        });
+        document.dispatchEvent(new Event('cakes-stock:ready'));
     }
 
     if (isCurrentStockPage) {

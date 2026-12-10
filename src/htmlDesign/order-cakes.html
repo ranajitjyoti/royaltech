@@ -17,6 +17,27 @@
             overflow-x: hidden;
             -webkit-text-size-adjust: 100%;
         }
+        .challan-launch {
+            position: fixed; left: 16px; bottom: max(18px, env(safe-area-inset-bottom));
+            z-index: 1800; border: 0; border-radius: 999px; padding: 12px 16px;
+            background: #216b42; color: white; font: inherit; font-size: .8rem;
+            font-weight: 700; box-shadow: 0 3px 14px #0003; cursor: pointer;
+        }
+        .challan-panel {
+            position: fixed; left: 16px; bottom: 76px; z-index: 1900;
+            width: min(390px, calc(100vw - 32px)); max-height: min(75vh, 640px);
+            overflow: auto; padding: 18px; border-radius: 16px; background: white;
+            box-shadow: 0 5px 28px #0004; font-size: .8rem; line-height: 1.5;
+        }
+        .challan-panel[hidden], .challan-launch[hidden] { display: none; }
+        .challan-heading { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; }
+        .challan-heading button { border: 0; background: none; font-size: 1.5rem; cursor: pointer; }
+        .challan-panel p, .challan-panel label { display: block; margin: 10px 0; }
+        .challan-panel input { max-width: 100%; }
+        #challanImport { display: block; margin-top: 12px; padding: 10px; border: 0; border-radius: 8px; background: #216b42; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+        #challanImport:disabled { opacity: .6; cursor: wait; }
+        #challanDetails { padding-left: 20px; overflow-wrap: anywhere; }
+        #challanStatus.error { color: #b42318; }
         .current-stock-button { display: none !important; }
         .current-stock-button {
             position: fixed;
@@ -1672,8 +1693,23 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <button class="challan-launch" id="challanLaunch" type="button" hidden>📄 Import food stock</button>
+    <section class="challan-panel" id="challanPanel" aria-label="Import stock from delivery PDF" hidden>
+        <div class="challan-heading">
+            <strong>Import food stock</strong>
+            <button type="button" id="challanClose" aria-label="Close">×</button>
+        </div>
+        <p>Upload a PDF in the supplied Sales Order layout. Reading happens on this device; packaging and non-food products are skipped. Unclear or unmatched lines are not added, and must be added manually. Each order can be imported only once.</p>
+        <label for="challanFile">Delivery challan PDF</label>
+        <input id="challanFile" type="file" accept=".pdf,application/pdf">
+        <button type="button" id="challanImport">Upload and add food stock</button>
+        <p id="challanStatus" role="status" aria-live="polite"></p>
+        <ul id="challanDetails"></ul>
+    </section>
+
+    <script type="module" src="./catalog-manager.js?v=challan-import-20261211"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
+    <script type="module" src="./challan-import.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 

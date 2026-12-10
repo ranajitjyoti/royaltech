@@ -1,0 +1,337 @@
+import { MATCH_ALIASES } from './catalog-additions.js?v=challan-import-20261211';
+import { normalize, selectChallanItems } from './challan-selection.mjs';
+
+const launch = document.getElementById('challanLaunch');
+const panel = document.getElementById('challanPanel');
+const close = document.getElementById('challanClose');
+const input = document.getElementById('challanFile');
+const button = document.getElementById('challanImport');
+const status = document.getElementById('challanStatus');
+const details = document.getElementById('challanDetails');
+const PDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const OCR_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const MAX_FILE_SIZE = 15 * 1024 * 1024;
+let busy = false;
+let accessRequest = 0;
+
+function requestStock(action, data = {}, timeoutMs = 15000) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(
+            action === 'import-challan'
+                ? 'The stock service did not respond. Check Current Stock before retrying; the import may have completed.'
+                : 'The stock service did not respond. Refresh the page.'
+        )), timeoutMs);
+        document.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
+            detail: {
+                ...data,
+                resolve: value => { clearTimeout(timer); resolve(value); },
+                reject: error => { clearTimeout(timer); reject(error); }
+            }
+        }));
+    });
+}
+
+async function updateAccess() {
+    const request = ++accessRequest;
+    try {
+        const allowed = await requestStock('access');
+        if (request !== accessRequest) return;
+        launch.hidden = !allowed;
+        if (!allowed) panel.hidden = true;
+    } catch (error) {
+        if (request !== accessRequest) return;
+        launch.hidden = true;
+        console.error('Could not verify challan import access:', error);
+    }
+}
+
+launch.addEventListener('click', () => { panel.hidden = false; input.focus(); });
+close.addEventListener('click', () => { panel.hidden = true; });
+document.addEventListener('cakes-stock:auth-changed', updateAccess);
+document.addEventListener('cakes-stock:ready', updateAccess);
+window.addEventListener('focus', updateAccess);
+updateAccess();
+
+function setStatus(message, isError = false) {
+    status.textContent = message;
+    status.classList.toggle('error', isError);
+}
+
+function showDetails(lines) {
+    details.replaceChildren(...lines.map(line => {
+        const li = document.createElement('li');
+        li.textContent = line;
+        return li;
+    }));
+}
+
+function loadScript(url) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = url;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Could not download the on-device PDF/OCR tools. Check your internet connection and retry.'));
+        document.head.append(script);
+    });
+}
+
+let toolsPromise;
+function loadTools() {
+    if (!toolsPromise) {
+        toolsPromise = Promise.all([loadScript(PDF_URL), loadScript(OCR_URL)])
+            .then(() => {
+                if (!window.pdfjsLib || !window.Tesseract) throw new Error('The PDF/OCR tools could not start.');
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
+            })
+            .catch(error => { toolsPromise = undefined; throw error; });
+    }
+    return toolsPromise;
+}
+
+function catalogIndex() {
+    const cards = [...document.querySelectorAll('.gallery-section .cake-card')];
+    if (!cards.length || cards.some(card => !card.dataset.stockProductKey)) {
+        throw new Error('The product catalog has not finished loading. Refresh and retry.');
+    }
+    const byName = new Map();
+    for (const card of cards) {
+        const name = card.querySelector('h3')?.textContent.trim();
+        const section = card.closest('.gallery-section');
+        const category = section?.querySelector('.group-header h2')?.textContent.trim();
+        if (!name || !category) continue;
+        const priceText = card.querySelector('.cake-price')?.textContent ?? '';
+        const price = card.dataset.priceOnRequest === 'true'
+            ? null : Number(priceText.replace(/[^\d.]/g, ''));
+        if (price !== null && (!Number.isFinite(price) || !/\d/.test(priceText))) continue;
+        const product = {
+            productKey: card.dataset.stockProductKey, name, price,
+            imageUrl: card.querySelector('img')?.src ?? '', category,
+            nonFood: /non.food items and packaging/i.test(category)
+        };
+        const names = new Set([name]);
+        for (const [canonical, aliases] of MATCH_ALIASES) {
+            if ([canonical, ...aliases].some(alias => normalize(alias) === normalize(name))) {
+                names.add(canonical);
+                aliases.forEach(alias => names.add(alias));
+            }
+        }
+        if (section.dataset.catalogAdditions === 'nonveg-cakes') {
+            const sized = name.match(/^(.*?)\s*\(([^)]+)\)$/);
+            if (sized) names.add(`${sized[1]} non veg ${sized[2]}`);
+        }
+        for (const candidate of names) {
+            const key = normalize(candidate);
+            if (!byName.has(key)) byName.set(key, new Map());
+            byName.get(key).set(product.productKey, product);
+        }
+    }
+    return byName;
+}
+
+function inBand(word, top, bottom, left, right) {
+    const x = (word.bbox.x0 + word.bbox.x1) / 2;
+    const y = (word.bbox.y0 + word.bbox.y1) / 2;
+    return x >= left && x < right && y >= top && y < bottom;
+}
+
+function sortedText(words) {
+    const lines = [];
+    for (const word of [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0)) {
+        let line = lines.find(candidate => Math.abs(candidate.y - word.bbox.y0) < 10);
+        if (!line) {
+            line = { y: word.bbox.y0, words: [] };
+            lines.push(line);
+        }
+        line.words.push(word);
+    }
+    return lines.flatMap(line => line.words.sort((a, b) => a.bbox.x0 - b.bbox.x0))
+        .map(word => word.text).join(' ');
+}
+
+function parseMoney(words) {
+    const text = sortedText(words).replace(/\s/g, '');
+    const match = text.match(/^[₹¥%?®]?(0|[1-9]\d*)\.(\d{2})$/);
+    return match ? Number(match[1]) * 100 + Number(match[2]) : null;
+}
+
+function parseDocumentIdentity(text) {
+    const orders = [...new Set(text.match(/\bSAL-ORD-\d{4}-\d+\b/g) ?? [])];
+    const dates = [...text.matchAll(/Delivery\s+Date\s+(\d{2})-(\d{2})-(\d{4})/gi)]
+        .map(match => `${match[3]}-${match[2]}-${match[1]}`);
+    const uniqueDates = [...new Set(dates)];
+    if (orders.length !== 1 || uniqueDates.length !== 1) {
+        throw new Error('Could not confidently read one order number and delivery date. No stock was changed.');
+    }
+    const date = uniqueDates[0];
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+        throw new Error('The delivery date could not be verified. No stock was changed.');
+    }
+    return { orderNumber: orders[0], deliveryDate: date };
+}
+
+function tableRows(words, pageNumber, pageHeight) {
+    const header = words.find(word => word.text.toLowerCase() === 'quantity');
+    if (!header) {
+        if (words.some(word => /^(pcs|packet)$/i.test(word.text))) {
+            throw new Error(`Could not read the table header on page ${pageNumber}. No stock was changed.`);
+        }
+        return [];
+    }
+    const headerY = header.bbox.y0;
+    const nearHeader = word => Math.abs(word.bbox.y0 - headerY) < 25;
+    const findHeading = value => words.find(word => nearHeader(word) && word.text.toLowerCase() === value);
+    const no = findHeading('no');
+    const item = findHeading('item');
+    const code = findHeading('code');
+    const rate = findHeading('rate');
+    const amount = findHeading('amount');
+    if (!item || !code || !rate || !amount) {
+        throw new Error(`Could not read the table columns on page ${pageNumber}. No stock was changed.`);
+    }
+    const subtotal = words.find(word => word.bbox.y0 > headerY && /^sub$/i.test(word.text));
+    const bottom = subtotal ? subtotal.bbox.y0 - 4 : pageHeight - 55;
+    const numberLeft = Math.max(0, no ? no.bbox.x0 - 18 : item.bbox.x0 - 75);
+    const anchors = words.filter(word => word.bbox.y0 > headerY + 25 && word.bbox.y0 < bottom
+        && /^(pcs|packet)$/i.test(word.text)
+        && word.bbox.x0 >= header.bbox.x0 - 12 && word.bbox.x0 < rate.bbox.x0 - 50)
+        .sort((a, b) => a.bbox.y0 - b.bbox.y0);
+    if (!anchors.length) throw new Error(`Could not identify table rows on page ${pageNumber}. No stock was changed.`);
+    return anchors.map((anchor, index) => {
+        const top = anchor.bbox.y0 - 10;
+        const end = index + 1 < anchors.length ? anchors[index + 1].bbox.y0 - 10 : bottom;
+        const row = words.filter(word => inBand(word, top, end, item.bbox.x0 - 4, pageHeight));
+        const unit = anchor;
+        const quantities = unit ? row.filter(word => word.bbox.x0 >= unit.bbox.x1
+            && word.bbox.x1 < rate.bbox.x0 - 30 && Math.abs(word.bbox.y0 - unit.bbox.y0) < 18) : [];
+        return {
+            pageNumber, anchor, numberLeft, top, bottom: end, unit,
+            rateLeft: rate.bbox.x0 - 20, amountLeft: amount.bbox.x0 - 10,
+            item: sortedText(row.filter(word => word.bbox.x0 < code.bbox.x0 - 4)),
+            code: sortedText(row.filter(word => word.bbox.x0 >= code.bbox.x0 - 4 && word.bbox.x1 < header.bbox.x0 - 5)),
+            quantityWord: quantities.length === 1 ? quantities[0] : null,
+            rate: parseMoney(row.filter(word => word.bbox.x0 >= rate.bbox.x0 - 40 && word.bbox.x1 < amount.bbox.x0 - 20)),
+            amount: parseMoney(row.filter(word => word.bbox.x0 >= amount.bbox.x0 - 30))
+        };
+    });
+}
+
+async function readDigits(worker, canvas, x, y, width, height) {
+    const crop = document.createElement('canvas');
+    crop.width = Math.ceil(width * 2);
+    crop.height = Math.ceil(height * 2);
+    const context = crop.getContext('2d');
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, crop.width, crop.height);
+    context.drawImage(canvas, x, y, width, height, 0, 0, crop.width, crop.height);
+    const result = await worker.recognize(crop);
+    crop.width = 0;
+    crop.height = 0;
+    return result.data.text.trim();
+}
+
+async function readChallan(buffer, catalog) {
+    await loadTools();
+    const pdf = await window.pdfjsLib.getDocument({ data: buffer, isEvalSupported: false }).promise;
+    if (pdf.numPages < 1 || pdf.numPages > 12) {
+        await pdf.destroy();
+        throw new Error('Choose a PDF with 1 to 12 pages.');
+    }
+    let worker;
+    const pages = [];
+    let text = '';
+    try {
+        worker = await window.Tesseract.createWorker('eng');
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+            setStatus(`Reading page ${pageNumber} of ${pdf.numPages} on this device…`);
+            const page = await pdf.getPage(pageNumber);
+            const viewport = page.getViewport({ scale: 2 });
+            if (viewport.width > 3500 || viewport.height > 3500) throw new Error('A PDF page is too large to read safely.');
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+            const result = await worker.recognize(canvas);
+            text += `\n${result.data.text}`;
+            const words = result.data.words;
+            const rows = tableRows(words, pageNumber, canvas.height);
+            await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
+            for (const row of rows) {
+                row.numberCheck = await readDigits(worker, canvas, row.numberLeft,
+                    Math.max(0, row.anchor.bbox.y0 - 8), 54, 30);
+                if (row.quantityWord) {
+                    row.quantityCheck = await readDigits(worker, canvas, Math.max(0, row.quantityWord.bbox.x0 - 5),
+                        Math.max(0, row.quantityWord.bbox.y0 - 8), row.quantityWord.bbox.x1 - row.quantityWord.bbox.x0 + 10, 30);
+                }
+            }
+            await worker.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7' });
+            for (const row of rows) {
+                if (!row.quantityWord || row.rate * Number(row.quantityWord.text) === row.amount) continue;
+                const y = Math.max(0, row.anchor.bbox.y0 - 8);
+                for (const offset of [0, 4]) {
+                    const rateText = await readDigits(worker, canvas, row.rateLeft + offset, y, 85 - offset, 30);
+                    const amountText = await readDigits(worker, canvas, row.amountLeft + offset, y, 95 - offset, 30);
+                    if (!/^\d+\.\d{2}$/.test(rateText) || !/^\d+\.\d{2}$/.test(amountText)) continue;
+                    const rate = Math.round(Number(rateText) * 100);
+                    const amount = Math.round(Number(amountText) * 100);
+                    if (rate * Number(row.quantityWord.text) !== amount) continue;
+                    row.rate = rate;
+                    row.amount = amount;
+                    break;
+                }
+            }
+            await worker.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: '3' });
+            pages.push(...rows);
+            canvas.width = 0;
+            canvas.height = 0;
+            page.cleanup();
+        }
+    } finally {
+        if (worker) await worker.terminate();
+        await pdf.destroy();
+    }
+    const identity = parseDocumentIdentity(text);
+    return { ...identity, ...selectChallanItems(pages, catalog) };
+}
+
+button.addEventListener('click', async () => {
+    if (busy) return;
+    const file = input.files?.[0];
+    if (!file || !/\.pdf$/i.test(file.name)) {
+        setStatus('Choose a delivery challan PDF first.', true);
+        return;
+    }
+    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
+        setStatus('Choose a PDF smaller than 15 MB.', true);
+        return;
+    }
+    busy = true;
+    button.disabled = true;
+    input.disabled = true;
+    showDetails([]);
+    try {
+        if (!await requestStock('access')) throw new Error('Sign in as an authorized stock admin first.');
+        if (!window.crypto?.subtle) throw new Error('A secure connection (HTTPS or localhost) is required for safe duplicate checking.');
+        const buffer = await file.arrayBuffer();
+        const digest = await crypto.subtle.digest('SHA-256', buffer);
+        const documentHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+        const catalog = catalogIndex();
+        const result = await readChallan(buffer, catalog);
+        showDetails(result.skipped);
+        setStatus(`Adding ${result.items.length} verified food lines to Current Stock…`);
+        await requestStock('import-challan', {
+            documentHash, orderNumber: result.orderNumber, deliveryDate: result.deliveryDate, items: result.items
+        }, 60000);
+        setStatus(`Added ${result.items.length} food lines dated ${result.deliveryDate}. ${result.skipped.length} lines were skipped; add missing food manually. This challan cannot be imported again.`);
+        input.value = '';
+        document.dispatchEvent(new CustomEvent('cakes-stock:auth-changed'));
+    } catch (error) {
+        console.error('Challan import failed:', error);
+        setStatus(error instanceof Error ? error.message : 'Could not import this PDF. No confirmed changes.', true);
+    } finally {
+        busy = false;
+        button.disabled = false;
+        input.disabled = false;
+    }
+});

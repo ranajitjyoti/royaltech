@@ -345,7 +345,7 @@ function isMissingProductImage(src) {
     return !src || /product-placeholder/i.test(src);
 }
 
-const MATCH_ALIASES = new Map([
+export const MATCH_ALIASES = new Map([
     ['mango bento (large)', ['mango bento cake']],
     ['strawberry bento (large)', ['strawberry bento']],
     ['choco bento (large)', ['choco bento cake']],
