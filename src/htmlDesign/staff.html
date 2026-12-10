@@ -57,8 +57,34 @@
         .sm-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e8f5ee; color: #2e8b57; font-size: 0.68rem; font-weight: 700; }
         .badge.off { background: #eee; color: #777; }
-        .att-row { grid-template-columns: minmax(0, 1.2fr) 120px 110px 110px minmax(0, 1fr) auto; }
-        .att-row input, .att-row select { padding: 7px 8px; border: 1.5px solid #c8e6d2; border-radius: 8px; font: inherit; font-size: 0.8rem; width: 100%; min-width: 0; background: #fff; color: #1a3d2b; }
+        .att-card { border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); overflow: hidden; }
+        .att-row { grid-template-columns: minmax(0, 1fr) auto auto; box-shadow: none; }
+        .ontime-btn { padding: 8px 18px; border: 0; border-radius: 999px; background: #2e8b57; color: #fff; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+        .ontime-btn.done { background: #e8f5ee; color: #1a6b3a; }
+        .more-btn { padding: 8px 14px; border: 1.5px solid #c8e6d2; border-radius: 999px; background: #fff; color: #1a6b3a; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+        .att-more { padding: 12px 16px 14px; border-top: 1px solid #e6efe9; background: #f7faf8; }
+        .att-more .att-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; margin-bottom: 12px; }
+        .att-more label { display: grid; gap: 4px; font-size: 0.7rem; font-weight: 700; color: #668271; }
+        .att-more label[hidden] { display: none; }
+        .att-clear { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .more-btn.danger { border-color: #f1c0bb; color: #b42318; }
+        .att-history > summary { cursor: pointer; color: #1a6b3a; font-size: 0.8rem; font-weight: 700; }
+        .att-history[open] > summary { margin-bottom: 8px; }
+        .att-history-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+        .att-history { flex: 1 1 300px; min-width: 0; }
+        .report-dialog { width: min(94vw, 680px); max-height: 90vh; border: 0; border-radius: 14px; padding: 20px; color: #1a3d2b; font: inherit; }
+        .report-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+        .report-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+        .report-dialog p { font-size: 0.8rem; line-height: 1.5; }
+        .report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .report-preview { display: grid; gap: 12px; margin-top: 12px; }
+        .report-preview img { display: block; width: 100%; height: auto; border: 1px solid #c8e6d2; }
+        .report-preview a { color: #1a6b3a; font-size: 0.8rem; font-weight: 700; }
+        .att-hours { font-weight: 700; color: #1a6b3a; font-size: 0.95rem; }
+        .att-hist { display: grid; gap: 4px; font-size: 0.78rem; max-height: 260px; overflow: auto; }
+        .att-hist div { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr 0.8fr; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #dcebe2; }
+        .st-present { color: #1a6b3a; font-weight: 700; } .st-half_day, .st-short_time { color: #b7791f; font-weight: 700; } .st-absent, .st-leave { color: #b42318; font-weight: 700; }
+        .att-more input, .att-more select { padding: 7px 8px; border: 1.5px solid #c8e6d2; border-radius: 8px; font: inherit; font-size: 0.8rem; width: 100%; min-width: 0; background: #fff; color: #1a3d2b; }
         .time-cell { display: flex; gap: 4px; align-items: center; }
         .time-now { padding: 4px 6px; border: 0; border-radius: 6px; background: #e8f5ee; color: #1a6b3a; font: inherit; font-size: 0.66rem; font-weight: 700; cursor: pointer; }
         .sum-details { border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); overflow: hidden; }
@@ -129,6 +155,8 @@
                     </label>
                     <label class="sm-field">Pay rate (₹)<input id="stRate" type="number" min="0" step="0.01" value="0" required></label>
                     <label class="sm-field">Joined on<input id="stJoined" type="date"></label>
+                    <label class="sm-field">Default log in<input id="stIn" type="time" value="10:00"></label>
+                    <label class="sm-field">Default log out<input id="stOut" type="time" value="20:00"></label>
                     <button class="btn" id="staffSave" type="submit">Add staff</button>
                     <button class="btn light" id="staffCancel" type="button" hidden>Cancel edit</button>
                 </div>
@@ -187,6 +215,26 @@
         </section>
     </main>
 
+    <dialog class="report-dialog" id="attendanceReportDialog" aria-labelledby="attendanceReportTitle">
+        <h2 id="attendanceReportTitle">Attendance report</h2>
+        <p id="attendanceReportMember"></p>
+        <form id="attendanceReportForm">
+            <div class="sm-form">
+                <label class="sm-field">From<input id="attendanceReportFrom" type="date" required></label>
+                <label class="sm-field">To<input id="attendanceReportTo" type="date" required></label>
+                <button class="btn" type="submit">Generate report</button>
+            </div>
+        </form>
+        <p id="attendanceReportStatus" role="status" aria-live="polite"></p>
+        <div class="report-preview" id="attendanceReportPreview"></div>
+        <div class="report-actions">
+            <button class="btn" id="attendanceReportShare" type="button" hidden disabled>Share report image</button>
+            <button class="btn light" id="attendanceReportWhatsapp" type="button" disabled>Open WhatsApp chat</button>
+            <button class="btn light" id="attendanceReportClose" type="button">Close</button>
+        </div>
+    </dialog>
+
+    <script src="./whatsapp-report-settings.js"></script>
     <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
     <script type="module">
@@ -206,7 +254,9 @@
         const fmtDate = s => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
         const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—';
         const toTimeInput = iso => iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
-        const STATUS_LABEL = { present: 'Present', half_day: 'Half day', absent: 'Absent', leave: 'Leave' };
+        const DEFAULT_IN = '10:00';
+        const DEFAULT_OUT = '20:00';
+        const STATUS_LABEL = { present: 'On time', half_day: 'Half day', short_time: 'Short time', absent: 'Absent', leave: 'Leave' };
 
         function setStatus(message, isError = false) {
             status.classList.toggle('error', isError);
@@ -227,12 +277,194 @@
             return date.toISOString();
         }
 
-        function dayUnits(status) { return status === 'present' ? 1 : status === 'half_day' ? 0.5 : 0; }
+        function dayUnits(status) { return status === 'present' ? 1 : (status === 'half_day' || status === 'short_time') ? 0.5 : 0; }
+        function hasDuty(status) { return status !== 'absent' && status !== 'leave'; }
         function dailyRate(member) {
             const rate = Number(member.pay_rate);
             return member.pay_type === 'monthly' ? rate / 30 : member.pay_type === 'weekly' ? rate / 7 : rate;
         }
         function hoursBetween(a, b) { return a && b ? Math.max(0, (new Date(b) - new Date(a)) / 3600000) : 0; }
+
+        let reportMember = null;
+        let reportUrls = [];
+        let reportFiles = [];
+        let reportVersion = 0;
+
+        function clearAttendanceReport() {
+            reportVersion += 1;
+            reportUrls.forEach(url => URL.revokeObjectURL(url));
+            reportUrls = [];
+            reportFiles = [];
+            $('attendanceReportPreview').replaceChildren();
+            $('attendanceReportWhatsapp').disabled = true;
+            $('attendanceReportShare').disabled = true;
+            $('attendanceReportShare').hidden = true;
+            $('attendanceReportForm').querySelector('button[type="submit"]').disabled = false;
+        }
+
+        function openAttendanceReport(member) {
+            clearAttendanceReport();
+            reportMember = member;
+            const end = $('attDate').value || today();
+            const start = new Date(`${end}T00:00:00`);
+            start.setDate(start.getDate() - 29);
+            $('attendanceReportFrom').value = dateStr(start);
+            $('attendanceReportTo').value = end;
+            $('attendanceReportMember').textContent = `Staff: ${member.name}`;
+            $('attendanceReportStatus').textContent = 'Choose a date range and generate the report.';
+            $('attendanceReportDialog').showModal();
+        }
+
+        async function attendanceReportRecords(memberId, from, to) {
+            const records = [];
+            const pageSize = 500;
+            for (let offset = 0; ; offset += pageSize) {
+                const { data, error } = await supabase.from('cakes_staff_attendance')
+                    .select('work_date, status, check_in, check_out')
+                    .eq('staff_id', memberId).gte('work_date', from).lte('work_date', to)
+                    .order('work_date', { ascending: false }).range(offset, offset + pageSize - 1);
+                if (error) throw error;
+                records.push(...data);
+                if (data.length < pageSize) return records;
+            }
+        }
+
+        function attendanceReportImage(member, from, to, records, page, pageCount, totalRecords) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200;
+            canvas.height = 310 + Math.max(records.length, 1) * 50;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('Could not create the report image.');
+            ctx.fillStyle = '#f0f7f3';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#144628';
+            ctx.fillRect(0, 0, canvas.width, 120);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 38px Arial, sans-serif';
+            ctx.fillText('DARUN DELIGHTS  |  ATTENDANCE REPORT', 48, 73);
+            ctx.fillStyle = '#1a3d2b';
+            ctx.font = 'bold 30px Arial, sans-serif';
+            ctx.fillText(member.name, 48, 167, 1104);
+            ctx.font = '22px Arial, sans-serif';
+            ctx.fillStyle = '#668271';
+            ctx.fillText(`${fmtDate(from)} – ${fmtDate(to)}  |  ${totalRecords} recorded days  |  Page ${page} of ${pageCount}`, 48, 205, 1104);
+            ctx.fillStyle = '#e0efe6';
+            ctx.fillRect(32, 235, 1136, 48);
+            ctx.fillStyle = '#1a3d2b';
+            ctx.font = 'bold 20px Arial, sans-serif';
+            ctx.fillText('DATE', 48, 266);
+            ctx.fillText('STATUS', 350, 266);
+            ctx.fillText('DUTY TIME', 590, 266);
+            ctx.fillText('HOURS', 1010, 266);
+            ctx.font = '20px Arial, sans-serif';
+            if (!records.length) {
+                ctx.fillText('No attendance records in this range.', 48, 315);
+            }
+            records.forEach((record, index) => {
+                const y = 316 + index * 50;
+                const date = new Date(`${record.work_date}T00:00:00`);
+                const duty = hasDuty(record.status);
+                const hours = hoursBetween(record.check_in, record.check_out);
+                ctx.fillStyle = '#1a3d2b';
+                ctx.fillText(`${fmtDate(record.work_date)} (${date.toLocaleDateString('en-IN', { weekday: 'short' })})`, 48, y, 280);
+                ctx.fillText(STATUS_LABEL[record.status] || record.status, 350, y, 220);
+                ctx.fillText(duty ? `${fmtTime(record.check_in)} – ${fmtTime(record.check_out)}` : '—', 590, y, 390);
+                ctx.fillText(duty && record.check_in && record.check_out ? `${num(hours)} h` : '—', 1010, y, 140);
+                ctx.fillStyle = '#dcebe2';
+                ctx.fillRect(48, y + 15, 1104, 1);
+            });
+            return new Promise((resolve, reject) => {
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not export the report image.')), 'image/png');
+            });
+        }
+
+        $('attendanceReportForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            clearAttendanceReport();
+            const version = reportVersion;
+            const member = reportMember;
+            const from = $('attendanceReportFrom').value;
+            const to = $('attendanceReportTo').value;
+            const message = $('attendanceReportStatus');
+            if (!from || !to || from > to) {
+                message.textContent = 'Choose a valid date range: From must be on or before To.';
+                return;
+            }
+            const submit = event.currentTarget.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            message.textContent = 'Generating report…';
+            try {
+                const records = await attendanceReportRecords(member.staff_id, from, to);
+                const pageSize = 40;
+                const pageCount = Math.max(1, Math.ceil(records.length / pageSize));
+                for (let page = 0; page < pageCount; page += 1) {
+                    const blob = await attendanceReportImage(member, from, to, records.slice(page * pageSize, (page + 1) * pageSize), page + 1, pageCount, records.length);
+                    if (version !== reportVersion) return;
+                    const url = URL.createObjectURL(blob);
+                    reportUrls.push(url);
+                    const item = el('div');
+                    const image = document.createElement('img');
+                    image.src = url;
+                    image.alt = `Attendance report page ${page + 1} of ${pageCount} for ${member.name}`;
+                    const link = el('a', '', `Download report image${pageCount > 1 ? ` ${page + 1}` : ''}`);
+                    link.href = url;
+                    link.download = `attendance-${from}-${to}-page-${page + 1}.png`;
+                    if (typeof File === 'function') reportFiles.push(new File([blob], link.download, { type: 'image/png' }));
+                    item.append(image, link);
+                    $('attendanceReportPreview').append(item);
+                }
+                $('attendanceReportWhatsapp').disabled = false;
+                const canShare = reportFiles.length === pageCount && typeof navigator.share === 'function'
+                    && typeof navigator.canShare === 'function' && navigator.canShare({ files: reportFiles });
+                $('attendanceReportShare').hidden = !canShare;
+                $('attendanceReportShare').disabled = !canShare;
+                message.textContent = canShare
+                    ? 'Share the image(s), then choose WhatsApp and the recipient. Or download them and attach them in the configured chat.'
+                    : 'Image sharing is unavailable on this device. Download the image(s), then open WhatsApp and attach them.';
+            } catch (error) {
+                if (version !== reportVersion) return;
+                clearAttendanceReport();
+                message.textContent = `Could not generate the report: ${error.message}`;
+            } finally {
+                if (version === reportVersion) submit.disabled = false;
+            }
+        });
+
+        ['attendanceReportFrom', 'attendanceReportTo'].forEach(id => $(id).addEventListener('change', () => {
+            clearAttendanceReport();
+            $('attendanceReportStatus').textContent = 'Date range changed. Generate the report again.';
+        }));
+        $('attendanceReportShare').addEventListener('click', async () => {
+            const version = reportVersion;
+            const button = $('attendanceReportShare');
+            button.disabled = true;
+            try {
+                await navigator.share({
+                    files: reportFiles,
+                    title: 'Attendance report',
+                    text: `Attendance report for ${reportMember.name}: ${fmtDate($('attendanceReportFrom').value)} – ${fmtDate($('attendanceReportTo').value)}.`
+                });
+                if (version === reportVersion) $('attendanceReportStatus').textContent = 'Sharing completed. Review the report and send it in WhatsApp.';
+            } catch (error) {
+                if (version !== reportVersion) return;
+                $('attendanceReportStatus').textContent = error.name === 'AbortError'
+                    ? 'Sharing cancelled. You can try again or download and attach the image(s).'
+                    : `Could not share the image(s): ${error.message}. Download and attach them in WhatsApp instead.`;
+            } finally {
+                if (version === reportVersion) button.disabled = false;
+            }
+        });
+        $('attendanceReportWhatsapp').addEventListener('click', () => {
+            const url = new URL(`https://wa.me/${WHATSAPP_REPORT_NUMBER}`);
+            url.searchParams.set('text', `Attendance report for ${reportMember.name}: ${fmtDate($('attendanceReportFrom').value)} – ${fmtDate($('attendanceReportTo').value)}. Please see the attached image(s).`);
+            const whatsappWindow = window.open(url.toString(), '_blank');
+            $('attendanceReportStatus').textContent = whatsappWindow
+                ? 'WhatsApp opened. Attach the downloaded image(s), review and send.'
+                : 'WhatsApp was blocked. Allow pop-ups and try again.';
+            if (whatsappWindow) whatsappWindow.opener = null;
+        });
+        $('attendanceReportClose').addEventListener('click', () => $('attendanceReportDialog').close());
+        $('attendanceReportDialog').addEventListener('close', clearAttendanceReport);
 
         // ── Tabs ──
         $('smTabs').addEventListener('click', event => {
@@ -298,6 +530,8 @@
             $('stPayType').value = member.pay_type;
             $('stRate').value = member.pay_rate;
             $('stJoined').value = member.joined_on;
+            $('stIn').value = member.default_in || DEFAULT_IN;
+            $('stOut').value = member.default_out || DEFAULT_OUT;
             $('staffFormTitle').textContent = `Edit ${member.name}`;
             $('staffSave').textContent = 'Save changes';
             $('staffCancel').hidden = false;
@@ -322,7 +556,9 @@
                 role: $('stRole').value.trim(),
                 pay_type: $('stPayType').value,
                 pay_rate: Number($('stRate').value || 0),
-                joined_on: $('stJoined').value || today()
+                joined_on: $('stJoined').value || today(),
+                default_in: $('stIn').value || DEFAULT_IN,
+                default_out: $('stOut').value || DEFAULT_OUT
             };
             if (!payload.name) return;
             $('staffSave').disabled = true;
@@ -389,20 +625,29 @@
             }
             list.replaceChildren(...active.map(member => {
                 const saved = attendance.get(member.staff_id);
+                const card = el('div', 'att-card');
                 const row = el('div', 'sm-row att-row');
                 const name = el('div', 'name', member.name);
                 name.append(document.createElement('br'), el('span', 'muted', saved
-                    ? `${STATUS_LABEL[saved.status]} · ${fmtTime(saved.check_in)} – ${fmtTime(saved.check_out)}`
+                    ? `${STATUS_LABEL[saved.status]}${hasDuty(saved.status) && (saved.check_in || saved.check_out) ? ` · ${fmtTime(saved.check_in)} – ${fmtTime(saved.check_out)}` : ''}`
                     : 'Not marked'));
                 const select = document.createElement('select');
                 Object.entries(STATUS_LABEL).forEach(([value, label]) => select.add(new Option(label, value)));
                 select.value = saved?.status ?? 'present';
 
-                const makeTime = (value, label) => {
+                const onTime = el('button', `ontime-btn${saved?.status === 'present' ? ' done' : ''}`, saved?.status === 'present' ? '✓ On time' : 'On time');
+                onTime.type = 'button';
+                onTime.addEventListener('click', () => saveAttendance(member, {
+                    status: 'present', checkIn: saved?.check_in ? toTimeInput(saved.check_in) : (member.default_in || DEFAULT_IN), checkOut: saved?.check_out ? toTimeInput(saved.check_out) : (member.default_out || DEFAULT_OUT), note: saved?.note ?? ''
+                }, onTime));
+                const moreBtn = el('button', 'more-btn', 'More ▾');
+                moreBtn.type = 'button';
+
+                const makeTime = (value, label, fallback = '') => {
                     const wrap = el('div', 'time-cell');
                     const input = document.createElement('input');
                     input.type = 'time';
-                    input.value = toTimeInput(value);
+                    input.value = toTimeInput(value) || fallback;
                     input.setAttribute('aria-label', `${label} for ${member.name}`);
                     const now = el('button', 'time-now', 'Now');
                     now.type = 'button';
@@ -410,8 +655,8 @@
                     wrap.append(input, now);
                     return { wrap, input };
                 };
-                const inTime = makeTime(saved?.check_in, 'Log in');
-                const outTime = makeTime(saved?.check_out, 'Log out');
+                const inTime = makeTime(saved?.check_in, 'Log in', saved ? '' : (member.default_in || DEFAULT_IN));
+                const outTime = makeTime(saved?.check_out, 'Log out', saved ? '' : (member.default_out || DEFAULT_OUT));
                 const note = document.createElement('input');
                 note.placeholder = 'Note';
                 note.maxLength = 200;
@@ -421,8 +666,92 @@
                 save.addEventListener('click', () => saveAttendance(member, {
                     status: select.value, checkIn: inTime.input.value, checkOut: outTime.input.value, note: note.value
                 }, save));
-                row.append(name, select, inTime.wrap, outTime.wrap, note, save);
-                return row;
+
+                const hours = el('div', 'att-hours');
+                const updateHours = () => {
+                    const d = $('attDate').value;
+                    const a = timeToIso(d, inTime.input.value);
+                    const b = timeToIso(d, outTime.input.value, a);
+                    const h = hoursBetween(a, b);
+                    hours.textContent = a && b ? `Duty: ${Math.floor(h)}h ${Math.round((h % 1) * 60)}m` : 'Duty: enter log in & log out';
+                };
+                inTime.input.addEventListener('input', updateHours);
+                outTime.input.addEventListener('input', updateHours);
+                inTime.wrap.querySelector('button').addEventListener('click', updateHours);
+                outTime.wrap.querySelector('button').addEventListener('click', updateHours);
+                updateHours();
+
+                const field = (label, node) => { const l = document.createElement('label'); l.append(label, node); return l; };
+                const edit = el('div', 'att-edit');
+                const inField = field('Log in', inTime.wrap);
+                const outField = field('Log out', outTime.wrap);
+                const updateDutyVisibility = () => {
+                    inField.hidden = outField.hidden = hours.hidden = !hasDuty(select.value);
+                };
+                select.addEventListener('change', updateDutyVisibility);
+                updateDutyVisibility();
+                edit.append(field('Status', select), inField, outField, field('Note', note), hours, save);
+                const hist = el('div', 'att-hist');
+                const more = el('div', 'att-more');
+                more.hidden = true;
+                const clearDay = el('button', 'more-btn danger', 'Clear this day');
+                clearDay.type = 'button';
+                clearDay.addEventListener('click', async () => {
+                    const date = $('attDate').value;
+                    if (!confirm(`Clear ${member.name}'s attendance for ${fmtDate(date)}?`)) return;
+                    const { error } = await supabase.from('cakes_staff_attendance').delete().eq('staff_id', member.staff_id).eq('work_date', date);
+                    if (error) return setStatus(`Could not clear: ${error.message}`, true);
+                    setStatus(`Cleared ${member.name}'s entry for ${fmtDate(date)}.`);
+                    await loadAttendance();
+                });
+                const clearAll = el('button', 'more-btn danger', 'Clear all attendance data');
+                clearAll.type = 'button';
+                clearAll.addEventListener('click', async () => {
+                    if (!confirm(`Delete ALL attendance records for ${member.name}? This cannot be undone.`)) return;
+                    const { error } = await supabase.from('cakes_staff_attendance').delete().eq('staff_id', member.staff_id);
+                    if (error) return setStatus(`Could not clear: ${error.message}`, true);
+                    setStatus(`Cleared all attendance data for ${member.name}.`);
+                    await loadAttendance();
+                });
+                const clearBar = el('div', 'att-clear');
+                clearBar.append(clearDay, clearAll);
+                const history = el('details', 'att-history');
+                history.append(el('summary', '', 'Recent days and clear data'), hist, clearBar);
+                const reportButton = el('button', 'more-btn', 'Send report to WhatsApp');
+                reportButton.type = 'button';
+                reportButton.addEventListener('click', () => openAttendanceReport(member));
+                const historyActions = el('div', 'att-history-actions');
+                historyActions.append(history, reportButton);
+                more.append(edit, historyActions);
+
+                moreBtn.addEventListener('click', async () => {
+                    more.hidden = !more.hidden;
+                    onTime.hidden = !more.hidden;
+                    moreBtn.textContent = more.hidden ? 'More ▾' : 'Less ▴';
+                    if (more.hidden) return;
+                    hist.replaceChildren(el('div', 'muted', 'Loading…'));
+                    const since = new Date(); since.setDate(since.getDate() - 30);
+                    const { data, error } = await supabase.from('cakes_staff_attendance').select('*')
+                        .eq('staff_id', member.staff_id).gte('work_date', dateStr(since)).order('work_date', { ascending: false });
+                    if (error) return hist.replaceChildren(el('div', 'muted', error.message));
+                    if (!data.length) return hist.replaceChildren(el('div', 'muted', 'No records in the last 30 days.'));
+                    hist.replaceChildren(...data.map(r => {
+                        const line = el('div');
+                        const day = new Date(`${r.work_date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
+                        const h = hoursBetween(r.check_in, r.check_out);
+                        line.append(
+                            el('span', '', `${fmtDate(r.work_date)} (${day})`),
+                            el('span', `st-${r.status}`, STATUS_LABEL[r.status]),
+                            el('span', 'muted', hasDuty(r.status) ? `${fmtTime(r.check_in)} – ${fmtTime(r.check_out)}` : ''),
+                            el('span', '', hasDuty(r.status) ? (r.check_in && r.check_out ? `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m` : '—') : '')
+                        );
+                        return line;
+                    }));
+                });
+
+                row.append(name, onTime, moreBtn);
+                card.append(row, more);
+                return card;
             }));
         }
 
@@ -430,7 +759,10 @@
         $('attMarkAll').addEventListener('click', async () => {
             const date = $('attDate').value;
             const rows = staff.filter(s => s.active && !attendance.has(s.staff_id))
-                .map(s => ({ staff_id: s.staff_id, work_date: date, status: 'present', note: '' }));
+                .map(s => {
+                    const inIso = timeToIso(date, s.default_in || DEFAULT_IN);
+                    return { staff_id: s.staff_id, work_date: date, status: 'present', check_in: inIso, check_out: timeToIso(date, s.default_out || DEFAULT_OUT, inIso), note: '' };
+                });
             if (!rows.length) return setStatus('Everyone active is already marked for this date.');
             const { error } = await supabase.from('cakes_staff_attendance').insert(rows);
             if (error) return setStatus(`Could not mark attendance: ${error.message}`, true);
@@ -525,7 +857,7 @@
             const rows = staff.map(member => {
                 const records = (att.data ?? []).filter(r => r.staff_id === member.staff_id);
                 const days = records.reduce((s, r) => s + dayUnits(r.status), 0);
-                const hours = records.reduce((s, r) => s + hoursBetween(r.check_in, r.check_out), 0);
+                const hours = records.reduce((s, r) => s + (hasDuty(r.status) ? hoursBetween(r.check_in, r.check_out) : 0), 0);
                 const earned = days * dailyRate(member);
                 const paid = (pay.data ?? []).filter(p => p.staff_id === member.staff_id).reduce((s, p) => s + Number(p.amount), 0);
                 totalEarned += earned; totalPaid += paid;
@@ -561,7 +893,7 @@
                     line.append(
                         el('span', '', fmtDate(r.work_date)),
                         el('span', '', STATUS_LABEL[r.status]),
-                        el('span', '', `${fmtTime(r.check_in)} – ${fmtTime(r.check_out)}`),
+                        el('span', '', hasDuty(r.status) ? `${fmtTime(r.check_in)} – ${fmtTime(r.check_out)}` : ''),
                         el('span', 'muted', r.note || '')
                     );
                     sub.append(line);
