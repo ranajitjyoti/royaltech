@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Staff Management | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body { margin: 0; min-height: 100vh; background: #f0f7f3; color: #1a3d2b; font-family: 'Poppins', sans-serif; -webkit-text-size-adjust: 100%; }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 12px; padding: 24px; background: #f0f7f3; color: #1a3d2b; text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a { padding: 10px 16px; border-radius: 8px; background: #2e8b57; color: #fff; font-weight: 600; text-decoration: none; }
+        .stock-hero { padding: 28px 4%; background: linear-gradient(135deg, #144628, #2e8b57); color: #fff; }
+        .stock-hero-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 1200px; margin: 0 auto; }
+        .stock-hero h1 { margin: 0; font-size: clamp(1.45rem, 4vw, 2.4rem); line-height: 1.2; }
+        .sm-main { width: 92%; max-width: 1200px; margin: 0 auto; padding: 30px 0 56px; }
+        .sm-status { margin: 0 0 12px; color: #4a7c5e; font-size: 0.86rem; min-height: 1.3em; }
+        .sm-status.error { color: #b42318; }
+        .sm-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .sm-tab, .pill-btn { padding: 7px 16px; border: 1.5px solid #c8e6d2; border-radius: 999px; background: #fff; color: #4a7c5e; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .sm-tab:hover, .pill-btn:hover { background: #e8f5ee; }
+        .sm-tab.active { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+        .sm-panel[hidden] { display: none; }
+        .sm-card { padding: 16px 18px; margin-bottom: 14px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .sm-card h2 { margin: 0 0 12px; font-size: 1rem; }
+        .sm-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+        .sm-field { display: grid; gap: 4px; font-size: 0.72rem; font-weight: 600; color: #668271; min-width: 0; }
+        .sm-field input, .sm-field select {
+            padding: 8px 10px; border: 1.5px solid #c8e6d2; border-radius: 8px; background: #fff; color: #1a3d2b;
+            font: inherit; font-size: 0.85rem; outline-color: #2e8b57; min-width: 0; max-width: 100%;
+        }
+        .sm-field.grow { flex: 1 1 180px; }
+        .btn { padding: 9px 16px; border: 0; border-radius: 8px; background: #2e8b57; color: #fff; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+        .btn:hover { background: #1e6b40; }
+        .btn:disabled { opacity: 0.6; cursor: wait; }
+        .btn.light { background: #e8f5ee; color: #1a6b3a; }
+        .btn.light:hover { background: #c8e6d2; }
+        .btn.danger { background: #fdecea; color: #b42318; }
+        .btn.small { padding: 5px 10px; font-size: 0.72rem; }
+        .sm-list { display: grid; gap: 10px; }
+        .sm-row { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+        .sm-row.inactive { opacity: 0.6; }
+        .sm-row .name { font-weight: 700; overflow-wrap: anywhere; }
+        .sm-row .muted, .muted { color: #668271; font-size: 0.74rem; }
+        .sm-row .money { font-weight: 700; color: #1a6b3a; }
+        .sm-row .neg { font-weight: 700; color: #b42318; }
+        .sm-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e8f5ee; color: #2e8b57; font-size: 0.68rem; font-weight: 700; }
+        .badge.off { background: #eee; color: #777; }
+        .att-row { grid-template-columns: minmax(0, 1.2fr) 120px 110px 110px minmax(0, 1fr) auto; }
+        .att-row input, .att-row select { padding: 7px 8px; border: 1.5px solid #c8e6d2; border-radius: 8px; font: inherit; font-size: 0.8rem; width: 100%; min-width: 0; background: #fff; color: #1a3d2b; }
+        .time-cell { display: flex; gap: 4px; align-items: center; }
+        .time-now { padding: 4px 6px; border: 0; border-radius: 6px; background: #e8f5ee; color: #1a6b3a; font: inherit; font-size: 0.66rem; font-weight: 700; cursor: pointer; }
+        .sum-details { border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); overflow: hidden; }
+        .sum-details > summary { list-style: none; cursor: pointer; }
+        .sum-details > summary::-webkit-details-marker { display: none; }
+        .sum-details .sm-row { box-shadow: none; }
+        .sum-sub { padding: 6px 16px 12px; border-top: 1px solid #e6efe9; background: #f7faf8; font-size: 0.78rem; }
+        .sum-sub div { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #dcebe2; }
+        .sm-head { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)) auto; gap: 10px; padding: 0 16px 6px; font-size: 0.68rem; font-weight: 700; color: #668271; text-transform: uppercase; letter-spacing: 0.05em; }
+        .sm-summary { display: flex; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+        .sm-stat { flex: 1; min-width: 140px; padding: 14px 18px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .sm-stat h3 { margin: 0 0 4px; font-size: 0.7rem; font-weight: 700; color: #668271; text-transform: uppercase; letter-spacing: 0.06em; }
+        .sm-stat strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+        .sm-empty { margin: 0; padding: 26px 18px; border-radius: 12px; background: #fff; color: #668271; text-align: center; }
+        .sm-note { margin: 14px 0 0; color: #668271; font-size: 0.74rem; line-height: 1.6; }
+        @media (max-width: 800px) {
+            .stock-hero-inner { align-items: flex-start; flex-direction: column; }
+            .sm-row, .att-row { grid-template-columns: 1fr 1fr; }
+            .sm-row .name { grid-column: 1 / -1; }
+            .sm-head { display: none; }
+            .sm-actions { grid-column: 1 / -1; justify-content: flex-start; }
+        }
+        @media (max-width: 480px) { .sm-main { width: 95%; padding-top: 22px; } }
+    </style>
+</head>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account on Order Cakes, then return here.</p>
+        <a href="./order-cakes.html" target="_blank" rel="noopener">Sign in on Order Cakes</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
+
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Staff Management</h1>
+        </div>
+    </header>
+
+    <main class="sm-main">
+        <p class="sm-status" id="smStatus" role="status" aria-live="polite">Loading staff…</p>
+        <div class="sm-tabs" role="tablist" id="smTabs">
+            <button class="sm-tab active" data-tab="attendance" type="button" role="tab">Attendance</button>
+            <button class="sm-tab" data-tab="staff" type="button" role="tab">Staff</button>
+            <button class="sm-tab" data-tab="payments" type="button" role="tab">Payments</button>
+            <button class="sm-tab" data-tab="summary" type="button" role="tab">Summary &amp; History</button>
+        </div>
+
+        <section class="sm-panel" id="panel-attendance">
+            <div class="sm-card">
+                <div class="sm-form">
+                    <label class="sm-field">Date<input type="date" id="attDate"></label>
+                    <button class="btn light" id="attMarkAll" type="button">Mark all present</button>
+                </div>
+            </div>
+            <div class="sm-list" id="attList"></div>
+        </section>
+
+        <section class="sm-panel" id="panel-staff" hidden>
+            <form class="sm-card" id="staffForm">
+                <h2 id="staffFormTitle">Add staff member</h2>
+                <div class="sm-form">
+                    <label class="sm-field grow">Name<input id="stName" required maxlength="120" autocomplete="off"></label>
+                    <label class="sm-field">Phone<input id="stPhone" type="tel" maxlength="20" autocomplete="off"></label>
+                    <label class="sm-field">Role<input id="stRole" maxlength="60" placeholder="Cashier, Baker…" autocomplete="off"></label>
+                    <label class="sm-field">Pay basis
+                        <select id="stPayType"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+                    </label>
+                    <label class="sm-field">Pay rate (₹)<input id="stRate" type="number" min="0" step="0.01" value="0" required></label>
+                    <label class="sm-field">Joined on<input id="stJoined" type="date"></label>
+                    <button class="btn" id="staffSave" type="submit">Add staff</button>
+                    <button class="btn light" id="staffCancel" type="button" hidden>Cancel edit</button>
+                </div>
+            </form>
+            <div class="sm-list" id="staffList"></div>
+        </section>
+
+        <section class="sm-panel" id="panel-payments" hidden>
+            <form class="sm-card" id="payForm">
+                <h2>Record payment</h2>
+                <div class="sm-form">
+                    <label class="sm-field">Staff<select id="payStaff" required></select></label>
+                    <label class="sm-field">Paid on<input type="date" id="payDate" required></label>
+                    <label class="sm-field">Amount (₹)<input type="number" id="payAmount" min="0.01" step="0.01" required></label>
+                    <label class="sm-field">Type
+                        <select id="payType"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="advance">Advance</option><option value="bonus">Bonus</option></select>
+                    </label>
+                    <label class="sm-field">Period from<input type="date" id="payFrom"></label>
+                    <label class="sm-field">Period to<input type="date" id="payTo"></label>
+                    <label class="sm-field grow">Note<input id="payNote" maxlength="200" autocomplete="off"></label>
+                    <button class="btn" type="submit">Save payment</button>
+                </div>
+            </form>
+            <div class="sm-card">
+                <div class="sm-form">
+                    <label class="sm-field">Staff<select id="payFilterStaff"></select></label>
+                    <label class="sm-field">From<input type="date" id="payFilterFrom"></label>
+                    <label class="sm-field">To<input type="date" id="payFilterTo"></label>
+                </div>
+            </div>
+            <div class="sm-summary"><div class="sm-stat"><h3>Total paid (filtered)</h3><strong id="payTotal">₹ 0</strong></div></div>
+            <div class="sm-list" id="payList"></div>
+        </section>
+
+        <section class="sm-panel" id="panel-summary" hidden>
+            <div class="sm-card">
+                <div class="sm-form">
+                    <label class="sm-field">From<input type="date" id="sumFrom"></label>
+                    <label class="sm-field">To<input type="date" id="sumTo"></label>
+                    <button class="pill-btn" data-range="month" type="button">This month</button>
+                    <button class="pill-btn" data-range="week" type="button">Last 7 days</button>
+                    <button class="pill-btn" data-range="lastmonth" type="button">Last month</button>
+                </div>
+            </div>
+            <div class="sm-summary">
+                <div class="sm-stat"><h3>Total earned</h3><strong id="sumEarned">₹ 0</strong></div>
+                <div class="sm-stat"><h3>Total paid</h3><strong id="sumPaid">₹ 0</strong></div>
+                <div class="sm-stat"><h3>Balance due</h3><strong id="sumDue">₹ 0</strong></div>
+            </div>
+            <div class="sm-head"><span>Staff</span><span>Days</span><span>Hours</span><span>Earned</span><span>Paid / Due</span><span></span></div>
+            <div class="sm-list" id="sumList"></div>
+            <p class="sm-note">
+                Earned = days present × daily equivalent of the pay rate (half day counts 0.5; weekly rate ÷ 7, monthly rate ÷ 30).
+                Paid includes every payment type recorded in the date range, so advances reduce the balance. Records are kept permanently for reference.
+            </p>
+        </section>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+        const supabase = createClient('https://flsfsjtyfrpdbhyauxeg.supabase.co', 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy');
+
+        const $ = id => document.getElementById(id);
+        const status = $('smStatus');
+        let staff = [];
+        let attendance = new Map(); // staff_id -> row for selected date
+        let editingId = null;
+
+        const dateStr = d => d.toLocaleDateString('en-CA');
+        const today = () => dateStr(new Date());
+        const money = v => `₹ ${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+        const num = v => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        const fmtDate = s => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—';
+        const toTimeInput = iso => iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+        const STATUS_LABEL = { present: 'Present', half_day: 'Half day', absent: 'Absent', leave: 'Leave' };
+
+        function setStatus(message, isError = false) {
+            status.classList.toggle('error', isError);
+            status.textContent = message;
+        }
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+
+        function timeToIso(workDate, hhmm, afterIso) {
+            if (!hhmm) return null;
+            let date = new Date(`${workDate}T${hhmm}:00`);
+            if (afterIso && date < new Date(afterIso)) date = new Date(date.getTime() + 86400000);
+            return date.toISOString();
+        }
+
+        function dayUnits(status) { return status === 'present' ? 1 : status === 'half_day' ? 0.5 : 0; }
+        function dailyRate(member) {
+            const rate = Number(member.pay_rate);
+            return member.pay_type === 'monthly' ? rate / 30 : member.pay_type === 'weekly' ? rate / 7 : rate;
+        }
+        function hoursBetween(a, b) { return a && b ? Math.max(0, (new Date(b) - new Date(a)) / 3600000) : 0; }
+
+        // ── Tabs ──
+        $('smTabs').addEventListener('click', event => {
+            const tab = event.target.closest('.sm-tab');
+            if (!tab) return;
+            document.querySelectorAll('.sm-tab').forEach(t => t.classList.toggle('active', t === tab));
+            document.querySelectorAll('.sm-panel').forEach(p => { p.hidden = p.id !== `panel-${tab.dataset.tab}`; });
+            if (tab.dataset.tab === 'payments') loadPayments();
+            if (tab.dataset.tab === 'summary') loadSummary();
+        });
+
+        // ── Staff ──
+        async function loadStaff() {
+            const { data, error } = await supabase.from('cakes_staff').select('*').order('active', { ascending: false }).order('name');
+            if (error) throw error;
+            staff = data ?? [];
+            renderStaff();
+            fillStaffSelects();
+        }
+
+        function fillStaffSelects() {
+            const options = staff.map(s => new Option(`${s.name}${s.active ? '' : ' (inactive)'}`, s.staff_id));
+            $('payStaff').replaceChildren(...options.map(o => o.cloneNode(true)));
+            const filter = [new Option('All staff', ''), ...options];
+            $('payFilterStaff').replaceChildren(...filter);
+        }
+
+        function renderStaff() {
+            const list = $('staffList');
+            if (!staff.length) {
+                list.replaceChildren(el('p', 'sm-empty', 'No staff added yet.'));
+                return;
+            }
+            list.replaceChildren(...staff.map(member => {
+                const row = el('div', 'sm-row' + (member.active ? '' : ' inactive'));
+                const name = el('div', 'name', member.name);
+                name.append(document.createElement('br'), el('span', 'muted', [member.role, member.phone].filter(Boolean).join(' · ') || 'No details'));
+                const actions = el('div', 'sm-actions');
+                const edit = el('button', 'btn light small', 'Edit');
+                edit.type = 'button';
+                edit.addEventListener('click', () => startEdit(member));
+                const toggle = el('button', 'btn light small', member.active ? 'Deactivate' : 'Activate');
+                toggle.type = 'button';
+                toggle.addEventListener('click', () => toggleActive(member));
+                actions.append(edit, toggle);
+                row.append(
+                    name,
+                    el('span', '', `${member.pay_type[0].toUpperCase()}${member.pay_type.slice(1)} pay`),
+                    el('span', 'money', money(member.pay_rate)),
+                    el('span', 'muted', `Joined ${fmtDate(member.joined_on)}`),
+                    el('span', `badge${member.active ? '' : ' off'}`, member.active ? 'Active' : 'Inactive'),
+                    actions
+                );
+                return row;
+            }));
+        }
+
+        function startEdit(member) {
+            editingId = member.staff_id;
+            $('stName').value = member.name;
+            $('stPhone').value = member.phone;
+            $('stRole').value = member.role;
+            $('stPayType').value = member.pay_type;
+            $('stRate').value = member.pay_rate;
+            $('stJoined').value = member.joined_on;
+            $('staffFormTitle').textContent = `Edit ${member.name}`;
+            $('staffSave').textContent = 'Save changes';
+            $('staffCancel').hidden = false;
+            $('staffForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function resetStaffForm() {
+            editingId = null;
+            $('staffForm').reset();
+            $('stJoined').value = today();
+            $('staffFormTitle').textContent = 'Add staff member';
+            $('staffSave').textContent = 'Add staff';
+            $('staffCancel').hidden = true;
+        }
+        $('staffCancel').addEventListener('click', resetStaffForm);
+
+        $('staffForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const payload = {
+                name: $('stName').value.trim(),
+                phone: $('stPhone').value.trim(),
+                role: $('stRole').value.trim(),
+                pay_type: $('stPayType').value,
+                pay_rate: Number($('stRate').value || 0),
+                joined_on: $('stJoined').value || today()
+            };
+            if (!payload.name) return;
+            $('staffSave').disabled = true;
+            try {
+                const query = editingId
+                    ? supabase.from('cakes_staff').update(payload).eq('staff_id', editingId)
+                    : supabase.from('cakes_staff').insert(payload);
+                const { error } = await query;
+                if (error) throw error;
+                setStatus(editingId ? 'Staff details updated.' : `${payload.name} added.`);
+                resetStaffForm();
+                await loadStaff();
+                await loadAttendance();
+            } catch (error) {
+                setStatus(`Could not save staff: ${error.message}`, true);
+            } finally {
+                $('staffSave').disabled = false;
+            }
+        });
+
+        async function toggleActive(member) {
+            const { error } = await supabase.from('cakes_staff').update({ active: !member.active }).eq('staff_id', member.staff_id);
+            if (error) return setStatus(`Could not update staff: ${error.message}`, true);
+            await loadStaff();
+            await loadAttendance();
+        }
+
+        // ── Attendance ──
+        async function loadAttendance() {
+            const date = $('attDate').value;
+            if (!date) return;
+            const { data, error } = await supabase.from('cakes_staff_attendance').select('*').eq('work_date', date);
+            if (error) throw error;
+            attendance = new Map((data ?? []).map(row => [row.staff_id, row]));
+            renderAttendance();
+        }
+
+        async function saveAttendance(member, values, button) {
+            const date = $('attDate').value;
+            if (button) button.disabled = true;
+            const checkIn = timeToIso(date, values.checkIn);
+            const checkOut = timeToIso(date, values.checkOut, checkIn);
+            const { error } = await supabase.from('cakes_staff_attendance').upsert({
+                staff_id: member.staff_id,
+                work_date: date,
+                status: values.status,
+                check_in: checkIn,
+                check_out: checkOut,
+                note: values.note.trim(),
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'staff_id,work_date' });
+            if (button) button.disabled = false;
+            if (error) return setStatus(`Could not save attendance for ${member.name}:             ${error.message}`, true);
+            setStatus(`Saved attendance for ${member.name} (${fmtDate(date)}).`);
+            await loadAttendance();
+        }
+
+        function renderAttendance() {
+            const active = staff.filter(s => s.active);
+            const list = $('attList');
+            if (!active.length) {
+                list.replaceChildren(el('p', 'sm-empty', 'Add active staff in the Staff tab to mark attendance.'));
+                return;
+            }
+            list.replaceChildren(...active.map(member => {
+                const saved = attendance.get(member.staff_id);
+                const row = el('div', 'sm-row att-row');
+                const name = el('div', 'name', member.name);
+                name.append(document.createElement('br'), el('span', 'muted', saved
+                    ? `${STATUS_LABEL[saved.status]} · ${fmtTime(saved.check_in)} – ${fmtTime(saved.check_out)}`
+                    : 'Not marked'));
+                const select = document.createElement('select');
+                Object.entries(STATUS_LABEL).forEach(([value, label]) => select.add(new Option(label, value)));
+                select.value = saved?.status ?? 'present';
+
+                const makeTime = (value, label) => {
+                    const wrap = el('div', 'time-cell');
+                    const input = document.createElement('input');
+                    input.type = 'time';
+                    input.value = toTimeInput(value);
+                    input.setAttribute('aria-label', `${label} for ${member.name}`);
+                    const now = el('button', 'time-now', 'Now');
+                    now.type = 'button';
+                    now.addEventListener('click', () => { input.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); });
+                    wrap.append(input, now);
+                    return { wrap, input };
+                };
+                const inTime = makeTime(saved?.check_in, 'Log in');
+                const outTime = makeTime(saved?.check_out, 'Log out');
+                const note = document.createElement('input');
+                note.placeholder = 'Note';
+                note.maxLength = 200;
+                note.value = saved?.note ?? '';
+                const save = el('button', 'btn small', 'Save');
+                save.type = 'button';
+                save.addEventListener('click', () => saveAttendance(member, {
+                    status: select.value, checkIn: inTime.input.value, checkOut: outTime.input.value, note: note.value
+                }, save));
+                row.append(name, select, inTime.wrap, outTime.wrap, note, save);
+                return row;
+            }));
+        }
+
+        $('attDate').addEventListener('change', () => loadAttendance().catch(e => setStatus(e.message, true)));
+        $('attMarkAll').addEventListener('click', async () => {
+            const date = $('attDate').value;
+            const rows = staff.filter(s => s.active && !attendance.has(s.staff_id))
+                .map(s => ({ staff_id: s.staff_id, work_date: date, status: 'present', note: '' }));
+            if (!rows.length) return setStatus('Everyone active is already marked for this date.');
+            const { error } = await supabase.from('cakes_staff_attendance').insert(rows);
+            if (error) return setStatus(`Could not mark attendance: ${error.message}`, true);
+            setStatus(`Marked ${rows.length} staff present.`);
+            await loadAttendance();
+        });
+
+        // ── Payments ──
+        $('payForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const { error } = await supabase.from('cakes_staff_payments').insert({
+                staff_id: $('payStaff').value,
+                paid_on: $('payDate').value,
+                amount: Number($('payAmount').value),
+                pay_type: $('payType').value,
+                period_from: $('payFrom').value || null,
+                period_to: $('payTo').value || null,
+                note: $('payNote').value.trim()
+            });
+            if (error) return setStatus(`Could not save payment: ${error.message}`, true);
+            setStatus('Payment recorded.');
+            $('payAmount').value = '';
+            $('payNote').value = '';
+            loadPayments();
+        });
+
+        async function loadPayments() {
+            let query = supabase.from('cakes_staff_payments').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false });
+            if ($('payFilterStaff').value) query = query.eq('staff_id', $('payFilterStaff').value);
+            if ($('payFilterFrom').value) query = query.gte('paid_on', $('payFilterFrom').value);
+            if ($('payFilterTo').value) query = query.lte('paid_on', $('payFilterTo').value);
+            const { data, error } = await query;
+            if (error) return setStatus(`Could not load payments: ${error.message}`, true);
+            const names = new Map(staff.map(s => [s.staff_id, s.name]));
+            $('payTotal').textContent = money((data ?? []).reduce((s, p) => s + Number(p.amount), 0));
+            const list = $('payList');
+            if (!data?.length) {
+                list.replaceChildren(el('p', 'sm-empty', 'No payments recorded for these filters.'));
+                return;
+            }
+            list.replaceChildren(...data.map(payment => {
+                const row = el('div', 'sm-row');
+                row.style.gridTemplateColumns = 'minmax(0,1.4fr) repeat(3, minmax(0,1fr)) minmax(0,1.4fr) auto';
+                const del = el('button', 'btn danger small', 'Delete');
+                del.type = 'button';
+                del.addEventListener('click', async () => {
+                    if (!confirm('Delete this payment record?')) return;
+                    const { error: delError } = await supabase.from('cakes_staff_payments').delete().eq('payment_id', payment.payment_id);
+                    if (delError) return setStatus(`Could not delete: ${delError.message}`, true);
+                    loadPayments();
+                });
+                const period = payment.period_from || payment.period_to
+                    ? `${payment.period_from ? fmtDate(payment.period_from) : '…'} – ${payment.period_to ? fmtDate(payment.period_to) : '…'}` : '';
+                row.append(
+                    el('span', 'name', names.get(payment.staff_id) ?? 'Unknown'),
+                    el('span', '', fmtDate(payment.paid_on)),
+                    el('span', 'money', money(payment.amount)),
+                    el('span', 'badge', payment.pay_type),
+                    el('span', 'muted', [period, payment.note].filter(Boolean).join(' · ')),
+                    del
+                );
+                return row;
+            }));
+        }
+        ['payFilterStaff', 'payFilterFrom', 'payFilterTo'].forEach(id => $(id).addEventListener('change', loadPayments));
+
+        // ── Summary & history ──
+        function setRange(kind) {
+            const now = new Date();
+            let from; let to = new Date(now);
+            if (kind === 'week') { from = new Date(now); from.setDate(from.getDate() - 6); }
+            else if (kind === 'lastmonth') { from = new Date(now.getFullYear(), now.getMonth() - 1, 1); to = new Date(now.getFullYear(), now.getMonth(), 0); }
+            else from = new Date(now.getFullYear(), now.getMonth(), 1);
+            $('sumFrom').value = dateStr(from);
+            $('sumTo').value = dateStr(to);
+            loadSummary();
+        }
+        document.querySelectorAll('[data-range]').forEach(btn => btn.addEventListener('click', () => setRange(btn.dataset.range)));
+        $('sumFrom').addEventListener('change', loadSummary);
+        $('sumTo').addEventListener('change', loadSummary);
+
+        async function loadSummary() {
+            const from = $('sumFrom').value;
+            const to = $('sumTo').value;
+            if (!from || !to) return;
+            const [att, pay] = await Promise.all([
+                supabase.from('cakes_staff_attendance').select('*').gte('work_date', from).lte('work_date', to).order('work_date'),
+                supabase.from('cakes_staff_payments').select('staff_id, amount').gte('paid_on', from).lte('paid_on', to)
+            ]);
+            if (att.error || pay.error) return setStatus(`Could not load summary: ${(att.error ?? pay.error).message}`, true);
+            let totalEarned = 0; let totalPaid = 0;
+            const rows = staff.map(member => {
+                const records = (att.data ?? []).filter(r => r.staff_id === member.staff_id);
+                const days = records.reduce((s, r) => s + dayUnits(r.status), 0);
+                const hours = records.reduce((s, r) => s + hoursBetween(r.check_in, r.check_out), 0);
+                const earned = days * dailyRate(member);
+                const paid = (pay.data ?? []).filter(p => p.staff_id === member.staff_id).reduce((s, p) => s + Number(p.amount), 0);
+                totalEarned += earned; totalPaid += paid;
+                return { member, records, days, hours, earned, paid };
+            }).filter(r => r.member.active || r.records.length || r.paid);
+
+            $('sumEarned').textContent = money(totalEarned);
+            $('sumPaid').textContent = money(totalPaid);
+            $('sumDue').textContent = money(totalEarned - totalPaid);
+            const list = $('sumList');
+            if (!rows.length) {
+                list.replaceChildren(el('p', 'sm-empty', 'No staff records for this range.'));
+                return;
+            }
+            list.replaceChildren(...rows.map(({ member, records, days, hours, earned, paid }) => {
+                const details = el('details', 'sum-details');
+                const summary = el('summary');
+                const row = el('div', 'sm-row');
+                const due = earned - paid;
+                row.append(
+                    el('span', 'name', member.name),
+                    el('span', '', `${num(days)} day${days === 1 ? '' : 's'}`),
+                    el('span', '', `${num(hours)} h`),
+                    el('span', 'money', money(earned)),
+                    el('span', due > 0 ? 'neg' : 'money', `${money(paid)} / ${due >= 0 ? 'due ' : 'extra '}${money(Math.abs(due))}`),
+                    el('span', 'muted', '▾')
+                );
+                summary.append(row);
+                const sub = el('div', 'sum-sub');
+                if (!records.length) sub.append(el('div', 'muted', 'No attendance recorded in this range.'));
+                records.forEach(r => {
+                    const line = el('div');
+                    line.append(
+                        el('span', '', fmtDate(r.work_date)),
+                        el('span', '', STATUS_LABEL[r.status]),
+                        el('span', '', `${fmtTime(r.check_in)} – ${fmtTime(r.check_out)}`),
+                        el('span', 'muted', r.note || '')
+                    );
+                    sub.append(line);
+                });
+                details.append(summary, sub);
+                return details;
+            }));
+        }
+
+        async function init() {
+            $('attDate').value = today();
+            $('payDate').value = today();
+            $('stJoined').value = today();
+            setRange('month');
+            try {
+                await loadStaff();
+                await loadAttendance();
+                setStatus(`${staff.filter(s => s.active).length} active staff.`);
+                loadSummary();
+            } catch (error) {
+                setStatus(`Could not load Staff Management: ${error.message}. Apply supabase-cakes-staff.sql before first use.`, true);
+            }
+        }
+
+        document.addEventListener('cakes-staff:auth-changed', init);
+        init();
+    </script>
+</body>
+</html>

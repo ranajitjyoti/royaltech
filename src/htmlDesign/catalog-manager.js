@@ -2197,8 +2197,11 @@ const isOrderCakesPage = location.pathname.toLocaleLowerCase().endsWith('/order-
 const isCurrentStockPage = location.pathname.toLocaleLowerCase().endsWith('/current-stock.html');
 const isMissingItemsPage = location.pathname.toLocaleLowerCase().endsWith('/missing-items.html');
 const isReturnItemsPage = location.pathname.toLocaleLowerCase().endsWith('/return-items.html');
+const isAnalyticsPage = location.pathname.toLocaleLowerCase().endsWith('/analytics.html');
+const isStaffPage = location.pathname.toLocaleLowerCase().endsWith('/staff.html');
+const isExpensesPage = location.pathname.toLocaleLowerCase().endsWith('/expenses.html');
 
-if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItemsPage) {
+if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItemsPage || isAnalyticsPage || isStaffPage || isExpensesPage) {
     async function hasStockAdminAccess() {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
@@ -2290,6 +2293,62 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
             window.setTimeout(() => {
                 document.dispatchEvent(new CustomEvent('cakes-missing-items:auth-changed'));
             }, 0);
+        });
+    }
+
+    if (isExpensesPage) {
+        supabase.auth.onAuthStateChange(() => {
+            window.setTimeout(() => {
+                document.dispatchEvent(new CustomEvent('cakes-expenses:auth-changed'));
+            }, 0);
+        });
+    }
+
+    if (isStaffPage) {
+        supabase.auth.onAuthStateChange(() => {
+            window.setTimeout(() => {
+                document.dispatchEvent(new CustomEvent('cakes-staff:auth-changed'));
+            }, 0);
+        });
+    }
+
+    if (isAnalyticsPage) {
+        supabase.auth.onAuthStateChange(() => {
+            window.setTimeout(() => {
+                document.dispatchEvent(new CustomEvent('cakes-analytics:auth-changed'));
+            }, 0);
+        });
+
+        document.addEventListener('cakes-analytics:load', async event => {
+            const { from, to, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Sign in with an authorized admin account to view analytics.');
+                }
+                const dateFormat = /^\d{4}-\d{2}-\d{2}$/;
+                if (!dateFormat.test(from) || !dateFormat.test(to)) {
+                    throw new Error('Choose a valid date range.');
+                }
+                const movements = [];
+                const pageSize = 1000;
+                for (let start = 0; ; start += pageSize) {
+                    const { data, error } = await supabase
+                        .from('cakes_stock_movements')
+                        .select('movement_id, business_date, product_key, name, image_url, price, quantity_delta, reason')
+                        .gte('business_date', from)
+                        .lte('business_date', to)
+                        .order('movement_id', { ascending: true })
+                        .range(start, start + pageSize - 1);
+                    if (error) throw error;
+                    const page = data ?? [];
+                    movements.push(...page);
+                    if (page.length < pageSize) break;
+                }
+                resolve({ movements });
+            } catch (error) {
+                reject(toStockError(error, 'Could not load analytics.'));
+            }
         });
     }
 
@@ -2654,6 +2713,6 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
 
 if (document.getElementById('catalog-manager')) {
     startAdmin();
-} else if (!isCurrentStockPage && !isMissingItemsPage && !isReturnItemsPage) {
+} else if (!isCurrentStockPage && !isMissingItemsPage && !isReturnItemsPage && !isAnalyticsPage && !isStaffPage && !isExpensesPage) {
     applyCustomerCatalog().catch(err => console.error('Catalog error:', err));
 }

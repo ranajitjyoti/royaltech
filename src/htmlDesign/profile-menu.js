@@ -19,6 +19,9 @@ const PAGE_LINKS = [
     { href: './missing-items.html', label: 'Missing Stock', icon: '\u26A0\uFE0F' },
     { href: './return-items.html', label: 'Return Items', icon: '\u21A9\uFE0F' },
     { href: './cakes-management.html?settings=1', label: 'Admin', icon: '\u{1F6E0}\uFE0F', admin: true },
+    { href: './analytics.html', label: 'Analytics', icon: '\u{1F4CA}' },
+    { href: './staff.html', label: 'Staff', icon: '\u{1F465}' },
+    { href: './expenses.html', label: 'Expenses', icon: '\u{1F4B8}' },
     { href: './cakes-admin.html', label: 'About Shop', icon: '\u2139\uFE0F' }
 ];
 

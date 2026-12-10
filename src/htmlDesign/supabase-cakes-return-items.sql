@@ -84,6 +84,7 @@ begin
         (lot_row.product_key, stock_row.name, coalesce(stock_row.image_url, ''),
          lot_row.quantity, coalesce(stock_row.price, 0), lot_row.received_at);
 
+    perform set_config('app.stock_reason', 'returned', true);
     perform public.remove_cakes_current_stock_lot(p_lot_id);
 end;
 $$;

@@ -627,6 +627,13 @@ begin
     delete from public.cakes_current_stock_lots
     where lot_id = p_lot_id;
 
+    -- Tag the movement as a manual removal (not a sale) unless a caller already set a reason, e.g. 'returned'.
+    perform set_config(
+        'app.stock_reason',
+        coalesce(nullif(current_setting('app.stock_reason', true), ''), 'removed'),
+        true
+    );
+
     update public.cakes_current_stock
     set quantity = current_quantity - lot_quantity
     where product_key = stock_key;

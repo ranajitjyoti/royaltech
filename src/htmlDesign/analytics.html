@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Sales Analytics | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body { margin: 0; min-height: 100vh; background: #f0f7f3; color: #1a3d2b; font-family: 'Poppins', sans-serif; -webkit-text-size-adjust: 100%; }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 12px; padding: 24px; background: #f0f7f3; color: #1a3d2b; text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a { padding: 10px 16px; border-radius: 8px; background: #2e8b57; color: #fff; font-weight: 600; text-decoration: none; }
+        .stock-hero { padding: 28px 4%; background: linear-gradient(135deg, #144628, #2e8b57); color: #fff; }
+        .stock-hero-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 1200px; margin: 0 auto; }
+        .stock-hero h1 { margin: 0; font-size: clamp(1.45rem, 4vw, 2.4rem); line-height: 1.2; }
+        .an-main { width: 92%; max-width: 1200px; margin: 0 auto; padding: 30px 0 56px; }
+        .an-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+        .an-status { margin: 0; color: #4a7c5e; font-size: 0.86rem; }
+        .an-status.error { color: #b42318; }
+        .refresh-button { padding: 9px 16px; border: 0; border-radius: 8px; background: #2e8b57; color: #fff; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+        .refresh-button:hover { background: #1e6b40; }
+        .refresh-button:disabled { opacity: 0.6; cursor: wait; }
+        .an-summary { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+        .an-card { flex: 1; min-width: 140px; padding: 16px 20px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .an-card h3 { margin: 0 0 6px; font-size: 0.72rem; font-weight: 700; color: #668271; text-transform: uppercase; letter-spacing: 0.06em; }
+        .an-card strong { display: block; font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+        .an-card span { display: block; margin-top: 3px; font-size: 0.72rem; color: #668271; }
+        .date-range-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+        .date-range-label { font-size: 0.78rem; font-weight: 600; color: #668271; }
+        .date-preset-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        .date-preset-btn { padding: 6px 13px; border: 1.5px solid #c8e6d2; border-radius: 999px; background: #fff; color: #4a7c5e; font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .date-preset-btn:hover { background: #e8f5ee; }
+        .date-preset-btn.active { background: #1a3d2b; color: #fff; border-color: #1a3d2b; }
+        .date-custom-inputs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .date-custom-inputs[hidden] { display: none; }
+        .date-custom-inputs input[type="date"] { padding: 6px 10px; border: 1.5px solid #c8e6d2; border-radius: 8px; background: #fff; color: #1a3d2b; font: inherit; font-size: 0.78rem; outline-color: #2e8b57; min-width: 0; max-width: 150px; }
+        .date-custom-inputs span { font-size: 0.76rem; color: #668271; }
+        .an-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+        .an-tab { padding: 7px 16px; border: 1.5px solid #c8e6d2; border-radius: 999px; background: #fff; color: #4a7c5e; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+        .an-tab.active { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+        .an-panel[hidden] { display: none; }
+        .an-list { display: grid; gap: 10px; }
+        .an-row { border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); overflow: hidden; }
+        .an-row > summary, .an-row-static {
+            display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center;
+            padding: 12px 16px; cursor: pointer; list-style: none; font-size: 0.85rem; font-variant-numeric: tabular-nums;
+        }
+        .an-row-static { cursor: default; }
+        .an-row > summary::-webkit-details-marker { display: none; }
+        .an-row .name { font-weight: 700; overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px; }
+        .an-row .name img, .an-thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; background: #e8f5ee; flex: 0 0 auto; }
+        .an-row .money { font-weight: 700; color: #1a6b3a; }
+        .an-row .muted { color: #668271; font-size: 0.76rem; }
+        .an-head { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 16px 6px; font-size: 0.68rem; font-weight: 700; color: #668271; text-transform: uppercase; letter-spacing: 0.05em; }
+        .an-sub { border-top: 1px solid #e6efe9; background: #f7faf8; }
+        .an-sub .an-row-static { padding: 9px 16px 9px 28px; font-size: 0.8rem; }
+        .an-empty { margin: 0; padding: 30px 18px; border-radius: 12px; background: #fff; color: #668271; text-align: center; }
+        .an-note { margin: 18px 0 0; color: #668271; font-size: 0.74rem; line-height: 1.6; }
+        @media (max-width: 700px) {
+            .stock-hero-inner { align-items: flex-start; flex-direction: column; }
+            .an-row > summary, .an-row-static, .an-head { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 0.76rem; padding-left: 10px; padding-right: 10px; }
+            .an-sub .an-row-static { padding-left: 16px; }
+            .an-row .name img, .an-thumb { display: none; }
+        }
+        @media (max-width: 480px) {
+            .an-main { width: 95%; padding-top: 22px; }
+            .an-summary { gap: 10px; }
+            .an-card { padding: 12px 14px; }
+            .an-card strong { font-size: 1.2rem; }
+            .date-custom-inputs input[type="date"] { max-width: 130px; }
+        }
+    </style>
+</head>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account on Order Cakes, then return here.</p>
+        <a href="./order-cakes.html" target="_blank" rel="noopener">Sign in on Order Cakes</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
+
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Sales Analytics</h1>
+        </div>
+    </header>
+
+    <main class="an-main">
+        <div class="an-toolbar">
+            <p class="an-status" id="anStatus" role="status" aria-live="polite">Loading analytics…</p>
+            <button class="refresh-button" id="anRefresh" type="button">Refresh</button>
+        </div>
+        <div class="date-range-bar" id="dateRangeBar">
+            <span class="date-range-label">Date:</span>
+            <div class="date-preset-group" role="group" aria-label="Date range presets">
+                <button class="date-preset-btn" data-days="1" type="button">Today</button>
+                <button class="date-preset-btn active" data-days="7" type="button">7 days</button>
+                <button class="date-preset-btn" data-days="14" type="button">14 days</button>
+                <button class="date-preset-btn" data-days="30" type="button">30 days</button>
+                <button class="date-preset-btn" data-days="custom" type="button">Custom</button>
+            </div>
+            <div class="date-custom-inputs" id="dateCustomInputs" hidden>
+                <input type="date" id="dateFrom" aria-label="From date">
+                <span>to</span>
+                <input type="date" id="dateTo" aria-label="To date">
+            </div>
+        </div>
+        <div class="an-summary">
+            <div class="an-card"><h3>Total sales</h3><strong id="sumSales">&#8377; 0</strong><span id="sumSalesSub">Selected range</span></div>
+            <div class="an-card"><h3>Units sold</h3><strong id="sumUnits">0</strong><span>Across all products</span></div>
+            <div class="an-card"><h3>Average per day</h3><strong id="sumAvg">&#8377; 0</strong><span id="sumAvgSub">Per day in range</span></div>
+            <div class="an-card"><h3>Returned / removed</h3><strong id="sumOut">0</strong><span>Units kept out of sales</span></div>
+        </div>
+        <div class="an-tabs" role="tablist">
+            <button class="an-tab active" data-tab="daily" type="button" role="tab">By date</button>
+            <button class="an-tab" data-tab="products" type="button" role="tab">By product</button>
+        </div>
+        <section class="an-panel" id="panelDaily" aria-label="Sales by date"></section>
+        <section class="an-panel" id="panelProducts" aria-label="Sales by product" hidden></section>
+        <p class="an-note">
+            Sales are counted when Current Stock quantity is reduced (for example, when you update closing stock at night), valued at the product price at that moment.
+            Stock expired and moved to Return Items, lots removed manually, and cleared stock are not counted as sales. Data starts from when the analytics setup was applied.
+        </p>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
+    <script type="module">
+        const status = document.getElementById('anStatus');
+        const refreshButton = document.getElementById('anRefresh');
+        const dateFromInput = document.getElementById('dateFrom');
+        const dateToInput = document.getElementById('dateTo');
+        const panelDaily = document.getElementById('panelDaily');
+        const panelProducts = document.getElementById('panelProducts');
+        let movements = [];
+        let activeDays = 7;
+
+        const localDateStr = d => d.toLocaleDateString('en-CA');
+        const formatQty = v => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+        const formatMoney = v => `₹ ${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+        const formatDay = s => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+        function getRange() {
+            if (activeDays === 'custom') return { from: dateFromInput.value, to: dateToInput.value };
+            const to = new Date();
+            const from = new Date();
+            from.setDate(from.getDate() - (activeDays - 1));
+            return { from: localDateStr(from), to: localDateStr(to) };
+        }
+
+        function dayCount({ from, to }) {
+            return Math.max(1, Math.round((new Date(to) - new Date(from)) / 86400000) + 1);
+        }
+
+        dateFromInput.value = localDateStr(new Date(Date.now() - 6 * 86400000));
+        dateToInput.value = localDateStr(new Date());
+
+        function requestLoad(range) {
+            return new Promise((resolve, reject) => {
+                const timeout = window.setTimeout(() => reject(new Error('Analytics service did not respond. Refresh the page and try again.')), 20000);
+                document.dispatchEvent(new CustomEvent('cakes-analytics:load', {
+                    detail: {
+                        ...range,
+                        resolve(value) { window.clearTimeout(timeout); resolve(value); },
+                        reject(error) { window.clearTimeout(timeout); reject(error); }
+                    }
+                }));
+            });
+        }
+
+        function addProduct(map, m, qty, amount) {
+            const entry = map.get(m.product_key) ?? { name: m.name, image: m.image_url, qty: 0, amount: 0 };
+            entry.name = m.name;
+            entry.image = m.image_url || entry.image;
+            entry.qty += qty;
+            entry.amount += amount;
+            map.set(m.product_key, entry);
+        }
+
+        function thumb(url) {
+            const el = document.createElement(url ? 'img' : 'span');
+            el.className = 'an-thumb';
+            if (url) { el.src = url; el.alt = ''; el.loading = 'lazy'; el.addEventListener('error', () => el.removeAttribute('src')); }
+            return el;
+        }
+
+        function cell(text, cls) {
+            const el = document.createElement('span');
+            if (cls) el.className = cls;
+            el.textContent = text;
+            return el;
+        }
+
+        function header(labels) {
+            const head = document.createElement('div');
+            head.className = 'an-head';
+            labels.forEach(l => head.append(cell(l)));
+            return head;
+        }
+
+        function productRow(entry, className = 'an-row-static') {
+            const row = document.createElement('div');
+            row.className = className;
+            const name = cell('', 'name');
+            name.append(thumb(entry.image), document.createTextNode(entry.name));
+            row.append(name, cell(`${formatQty(entry.qty)} units`), cell(formatMoney(entry.amount), 'money'), cell(''));
+            return row;
+        }
+
+        function render() {
+            const range = getRange();
+            const days = new Map();
+            const totalProducts = new Map();
+            let totalAmount = 0;
+            let totalUnits = 0;
+            let outUnits = 0;
+
+            movements.forEach(m => {
+                const delta = Number(m.quantity_delta);
+                let day = days.get(m.business_date);
+                if (!day) {
+                    day = { date: m.business_date, units: 0, amount: 0, added: 0, out: 0, products: new Map() };
+                    days.set(m.business_date, day);
+                }
+                if (m.reason === 'sale') {
+                    const qty = -delta;
+                    const amount = qty * Number(m.price || 0);
+                    day.units += qty;
+                    day.amount += amount;
+                    totalUnits += qty;
+                    totalAmount += amount;
+                    addProduct(day.products, m, qty, amount);
+                    addProduct(totalProducts, m, qty, amount);
+                } else if (m.reason === 'added') {
+                    day.added += delta;
+                } else {
+                    day.out += -delta;
+                    outUnits += -delta;
+                }
+            });
+
+            const numDays = dayCount(range);
+            document.getElementById('sumSales').textContent = formatMoney(totalAmount);
+            document.getElementById('sumSalesSub').textContent = range.from === range.to ? formatDay(range.from) : `${range.from} to ${range.to}`;
+            document.getElementById('sumUnits').textContent = formatQty(totalUnits);
+            document.getElementById('sumAvg').textContent = formatMoney(totalAmount / numDays);
+            document.getElementById('sumAvgSub').textContent = `Over ${numDays} day${numDays === 1 ? '' : 's'}`;
+            document.getElementById('sumOut').textContent = formatQty(outUnits);
+
+            const sortedDays = [...days.values()].filter(d => d.units || d.added || d.out).sort((a, b) => b.date.localeCompare(a.date));
+            if (!sortedDays.length) {
+                const empty = document.createElement('p');
+                empty.className = 'an-empty';
+                empty.textContent = 'No stock activity recorded in this date range.';
+                panelDaily.replaceChildren(empty);
+            } else {
+                const list = document.createElement('div');
+                list.className = 'an-list';
+                sortedDays.forEach(day => {
+                    const row = document.createElement('details');
+                    row.className = 'an-row';
+                    const sum = document.createElement('summary');
+                    sum.append(
+                        cell(formatDay(day.date), 'name'),
+                        cell(`${formatQty(day.units)} units sold`),
+                        cell(formatMoney(day.amount), 'money'),
+                        cell(`+${formatQty(day.added)} added${day.out ? ` · −${formatQty(day.out)} out` : ''}`, 'muted')
+                    );
+                    row.append(sum);
+                    const sub = document.createElement('div');
+                    sub.className = 'an-sub';
+                    const products = [...day.products.values()].sort((a, b) => b.amount - a.amount);
+                    if (products.length) products.forEach(p => sub.append(productRow(p)));
+                    else sub.append(cell('No sales this day.', 'an-row-static muted'));
+                    row.append(sub);
+                    list.append(row);
+                });
+                panelDaily.replaceChildren(header(['Date', 'Units sold', 'Sales', 'Stock activity']), list);
+            }
+
+            const products = [...totalProducts.values()].sort((a, b) => b.amount - a.amount);
+            if (!products.length) {
+                const empty = document.createElement('p');
+                empty.className = 'an-empty';
+                empty.textContent = 'No sales recorded in this date range.';
+                panelProducts.replaceChildren(empty);
+            } else {
+                const list = document.createElement('div');
+                list.className = 'an-list';
+                products.forEach(p => {
+                    const row = productRow(p, 'an-row an-row-static');
+                    row.lastElementChild.textContent = totalAmount > 0 ? `${((p.amount / totalAmount) * 100).toFixed(1)}% of sales` : '';
+                    row.lastElementChild.className = 'muted';
+                    list.append(row);
+                });
+                panelProducts.replaceChildren(header(['Product', 'Units sold', 'Sales', 'Share']), list);
+            }
+
+            status.classList.remove('error');
+            status.textContent = `${sortedDays.length} day${sortedDays.length === 1 ? '' : 's'} with stock activity.`;
+        }
+
+        async function load() {
+            refreshButton.disabled = true;
+            status.classList.remove('error');
+            status.textContent = 'Loading analytics…';
+            try {
+                movements = (await requestLoad(getRange())).movements;
+                render();
+            } catch (error) {
+                movements = [];
+                panelDaily.replaceChildren();
+                panelProducts.replaceChildren();
+                status.classList.add('error');
+                status.textContent = `Could not load Analytics: ${error instanceof Error ? error.message : 'Unknown error'}. Apply supabase-cakes-analytics.sql before first use.`;
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        document.getElementById('dateRangeBar').addEventListener('click', event => {
+            const btn = event.target.closest('.date-preset-btn');
+            if (!btn) return;
+            activeDays = btn.dataset.days === 'custom' ? 'custom' : Number(btn.dataset.days);
+            document.querySelectorAll('.date-preset-btn').forEach(b => b.classList.toggle('active', b === btn));
+            document.getElementById('dateCustomInputs').hidden = activeDays !== 'custom';
+            load();
+        });
+        dateFromInput.addEventListener('change', load);
+        dateToInput.addEventListener('change', load);
+
+        document.querySelector('.an-tabs').addEventListener('click', event => {
+            const tab = event.target.closest('.an-tab');
+            if (!tab) return;
+            document.querySelectorAll('.an-tab').forEach(t => t.classList.toggle('active', t === tab));
+            panelDaily.hidden = tab.dataset.tab !== 'daily';
+            panelProducts.hidden = tab.dataset.tab !== 'products';
+        });
+
+        refreshButton.addEventListener('click', load);
+        document.addEventListener('cakes-analytics:auth-changed', load);
+        load();
+    </script>
+</body>
+</html>

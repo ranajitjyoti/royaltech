@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3d2b">
+    <title>Expenses | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html { font-size: 16px; }
+        body { margin: 0; min-height: 100vh; background: #f0f7f3; color: #1a3d2b; font-family: 'Poppins', sans-serif; -webkit-text-size-adjust: 100%; }
+        body.stock-access-pending { overflow: hidden; }
+        body.stock-access-pending > :not(#stockPageAccessGate) { display: none !important; }
+        .stock-page-access-gate { display: none; }
+        body.stock-access-pending > #stockPageAccessGate {
+            position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 12px; padding: 24px; background: #f0f7f3; color: #1a3d2b; text-align: center;
+        }
+        .stock-page-access-gate h1 { margin: 0; font-size: 1.4rem; }
+        .stock-page-access-gate p { margin: 0; color: #4a7c5e; }
+        .stock-page-access-gate a { padding: 10px 16px; border-radius: 8px; background: #2e8b57; color: #fff; font-weight: 600; text-decoration: none; }
+        .stock-hero { padding: 28px 4%; background: linear-gradient(135deg, #144628, #2e8b57); color: #fff; }
+        .stock-hero-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 1200px; margin: 0 auto; }
+        .stock-hero h1 { margin: 0; font-size: clamp(1.45rem, 4vw, 2.4rem); line-height: 1.2; }
+        .ex-main { width: 92%; max-width: 1200px; margin: 0 auto; padding: 30px 0 56px; }
+        .ex-status { margin: 0 0 12px; color: #4a7c5e; font-size: 0.86rem; min-height: 1.3em; }
+        .ex-status.error { color: #b42318; }
+        .ex-card { padding: 16px 18px; margin-bottom: 14px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .ex-card h2 { margin: 0 0 12px; font-size: 1rem; }
+        .ex-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+        .ex-field { display: grid; gap: 4px; font-size: 0.72rem; font-weight: 600; color: #668271; min-width: 0; }
+        .ex-field input, .ex-field select { padding: 8px 10px; border: 1.5px solid #c8e6d2; border-radius: 8px; background: #fff; color: #1a3d2b; font: inherit; font-size: 0.85rem; outline-color: #2e8b57; min-width: 0; max-width: 100%; }
+        .ex-field.grow { flex: 1 1 180px; }
+        .ex-field[hidden] { display: none; }
+        .btn { padding: 9px 16px; border: 0; border-radius: 8px; background: #2e8b57; color: #fff; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+        .btn:hover { background: #1e6b40; }
+        .btn:disabled { opacity: 0.6; cursor: wait; }
+        .btn.light { background: #e8f5ee; color: #1a6b3a; }
+        .btn.light:hover { background: #c8e6d2; }
+        .btn.danger { background: #fdecea; color: #b42318; }
+        .btn.small { padding: 5px 10px; font-size: 0.72rem; }
+        .date-range-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .date-range-label { font-size: 0.78rem; font-weight: 600; color: #668271; }
+        .date-preset-btn { padding: 6px 13px; border: 1.5px solid #c8e6d2; border-radius: 999px; background: #fff; color: #4a7c5e; font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .date-preset-btn:hover { background: #e8f5ee; }
+        .date-preset-btn.active { background: #1a3d2b; color: #fff; border-color: #1a3d2b; }
+        .ex-summary { display: flex; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+        .ex-stat { flex: 1; min-width: 140px; padding: 14px 18px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .ex-stat h3 { margin: 0 0 4px; font-size: 0.7rem; font-weight: 700; color: #668271; text-transform: uppercase; letter-spacing: 0.06em; }
+        .ex-stat strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+        .ex-stat span { display: block; font-size: 0.72rem; color: #668271; margin-top: 2px; }
+        .cat-bars { display: grid; gap: 8px; }
+        .cat-bar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; font-size: 0.8rem; }
+        .cat-bar .track { height: 8px; border-radius: 999px; background: #e8f5ee; overflow: hidden; }
+        .cat-bar .fill { height: 100%; background: #2e8b57; }
+        .cat-bar .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .ex-list { display: grid; gap: 10px; }
+        .ex-day { margin: 8px 0 -2px; font-size: 0.78rem; font-weight: 700; color: #4a7c5e; }
+        .ex-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); font-size: 0.84rem; }
+        .ex-row .cat { font-weight: 700; overflow-wrap: anywhere; }
+        .ex-row .money { font-weight: 700; color: #b42318; font-variant-numeric: tabular-nums; }
+        .ex-row .muted { color: #668271; font-size: 0.76rem; overflow-wrap: anywhere; }
+        .ex-actions { display: flex; gap: 6px; justify-content: flex-end; }
+        .ex-empty { margin: 0; padding: 26px 18px; border-radius: 12px; background: #fff; color: #668271; text-align: center; }
+        @media (max-width: 800px) {
+            .stock-hero-inner { align-items: flex-start; flex-direction: column; }
+            .ex-row { grid-template-columns: 1fr 1fr; }
+            .ex-row .cat, .ex-row .note { grid-column: 1 / -1; }
+            .ex-actions { grid-column: 1 / -1; justify-content: flex-start; }
+        }
+        @media (max-width: 480px) { .ex-main { width: 95%; padding-top: 22px; } }
+    </style>
+</head>
+<body class="stock-access-pending">
+    <div class="stock-page-access-gate" id="stockPageAccessGate" role="status" aria-live="polite">
+        <h1>Admin sign-in required</h1>
+        <p>Sign in with an authorized admin account on Order Cakes, then return here.</p>
+        <a href="./order-cakes.html" target="_blank" rel="noopener">Sign in on Order Cakes</a>
+        <p id="stockPageAccessError" role="alert" hidden></p>
+    </div>
+
+    <header class="stock-hero">
+        <div class="stock-hero-inner">
+            <h1>Expenses &amp; Supplier Payments</h1>
+        </div>
+    </header>
+
+    <main class="ex-main">
+        <p class="ex-status" id="exStatus" role="status" aria-live="polite">Loading expenses…</p>
+
+        <form class="ex-card" id="exForm">
+            <h2 id="exFormTitle">Record a payment</h2>
+            <div class="ex-form">
+                <label class="ex-field">Payment for
+                    <select id="exCategory" required></select>
+                </label>
+                <label class="ex-field" id="exCustomWrap" hidden>New category
+                    <input id="exCustom" maxlength="80" autocomplete="off" placeholder="e.g. Rent">
+                </label>
+                <label class="ex-field grow">Supplier / paid to<input id="exSupplier" maxlength="120" autocomplete="off"></label>
+                <label class="ex-field">Date<input type="date" id="exDate" required></label>
+                <label class="ex-field">Amount (₹)<input type="number" id="exAmount" min="0.01" step="0.01" required></label>
+                <label class="ex-field grow">Note<input id="exNote" maxlength="200" autocomplete="off"></label>
+                <button class="btn" id="exSave" type="submit">Save payment</button>
+                <button class="btn light" id="exCancel" type="button" hidden>Cancel edit</button>
+            </div>
+        </form>
+
+        <div class="ex-card">
+            <div class="date-range-bar" id="dateRangeBar">
+                <span class="date-range-label">Date:</span>
+                <button class="date-preset-btn" data-range="today" type="button">Today</button>
+                <button class="date-preset-btn" data-range="7" type="button">7 days</button>
+                <button class="date-preset-btn active" data-range="month" type="button">This month</button>
+                <button class="date-preset-btn" data-range="lastmonth" type="button">Last month</button>
+                <button class="date-preset-btn" data-range="all" type="button">All time</button>
+                <label class="ex-field">From<input type="date" id="fromDate"></label>
+                <label class="ex-field">To<input type="date" id="toDate"></label>
+                <label class="ex-field">Category<select id="filterCategory"></select></label>
+            </div>
+        </div>
+
+        <div class="ex-summary">
+            <div class="ex-stat"><h3>Total expenses</h3><strong id="sumTotal">₹ 0</strong><span id="sumRange"></span></div>
+            <div class="ex-stat"><h3>Payments</h3><strong id="sumCount">0</strong><span>Entries in range</span></div>
+            <div class="ex-stat"><h3>Average per day</h3><strong id="sumAvg">₹ 0</strong><span id="sumAvgSub"></span></div>
+        </div>
+
+        <div class="ex-card" id="catCard" hidden>
+            <h2>By category</h2>
+            <div class="cat-bars" id="catBars"></div>
+        </div>
+
+        <div class="ex-list" id="exList"></div>
+    </main>
+
+    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
+        const supabase = createClient('https://flsfsjtyfrpdbhyauxeg.supabase.co', 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy');
+
+        const PRESET_CATEGORIES = ['Cakes Payment', 'Coffee Payment', 'Packaging & Disposable Material', 'Electricity', 'Rent', 'Other'];
+        const NEW_CATEGORY = '__new__';
+        const $ = id => document.getElementById(id);
+        let rows = [];
+        let knownCategories = [...PRESET_CATEGORIES];
+        let editingId = null;
+
+        const dateStr = d => d.toLocaleDateString('en-CA');
+        const today = () => dateStr(new Date());
+        const money = v => `₹ ${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+        const fmtDate = s => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+        function setStatus(message, isError = false) {
+            $('exStatus').classList.toggle('error', isError);
+            $('exStatus').textContent = message;
+        }
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+
+        function fillCategorySelects(selected) {
+            const formSelect = $('exCategory');
+            const current = selected ?? formSelect.value;
+            formSelect.replaceChildren(
+                ...knownCategories.map(c => new Option(c, c)),
+                new Option('+ Add new category…', NEW_CATEGORY)
+            );
+            formSelect.value = knownCategories.includes(current) ? current : knownCategories[0];
+            const filter = $('filterCategory');
+            const filterCurrent = filter.value;
+            filter.replaceChildren(new Option('All categories', ''), ...knownCategories.map(c => new Option(c, c)));
+            filter.value = knownCategories.includes(filterCurrent) ? filterCurrent : '';
+            $('exCustomWrap').hidden = formSelect.value !== NEW_CATEGORY;
+        }
+
+        $('exCategory').addEventListener('change', () => {
+            const isNew = $('exCategory').value === NEW_CATEGORY;
+            $('exCustomWrap').hidden = !isNew;
+            $('exCustom').required = isNew;
+            if (isNew) $('exCustom').focus();
+        });
+
+        function setRange(kind) {
+            const now = new Date();
+            let from = ''; let to = '';
+            if (kind === 'today') { from = to = today(); }
+            else if (kind === '7') { const d = new Date(now); d.setDate(d.getDate() - 6); from = dateStr(d); to = today(); }
+            else if (kind === 'month') { from = dateStr(new Date(now.getFullYear(), now.getMonth(), 1)); to = today(); }
+            else if (kind === 'lastmonth') { from = dateStr(new Date(now.getFullYear(), now.getMonth() - 1, 1)); to = dateStr(new Date(now.getFullYear(), now.getMonth(), 0)); }
+            $('fromDate').value = from;
+            $('toDate').value = to;
+            document.querySelectorAll('.date-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.range === kind));
+            loadExpenses();
+        }
+
+        $('dateRangeBar').addEventListener('click', event => {
+            const btn = event.target.closest('.date-preset-btn');
+            if (btn) setRange(btn.dataset.range);
+        });
+        ['fromDate', 'toDate'].forEach(id => $(id).addEventListener('change', () => {
+            document.querySelectorAll('.date-preset-btn').forEach(b => b.classList.remove('active'));
+            loadExpenses();
+        }));
+        $('filterCategory').addEventListener('change', render);
+
+        async function loadCategories() {
+            const { data, error } = await supabase.from('cakes_expenses').select('category');
+            if (error) throw error;
+            const used = [...new Set((data ?? []).map(r => r.category))];
+            knownCategories = [...new Set([...PRESET_CATEGORIES.slice(0, -1), ...used, 'Other'])];
+            fillCategorySelects();
+        }
+
+        async function loadExpenses() {
+            let query = supabase.from('cakes_expenses').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false });
+            if ($('fromDate').value) query = query.gte('paid_on', $('fromDate').value);
+            if ($('toDate').value) query = query.lte('paid_on', $('toDate').value);
+            const { data, error } = await query;
+            if (error) {
+                rows = [];
+                render();
+                return setStatus(`Could not load expenses: ${error.message}. Apply supabase-cakes-expenses.sql before first use.`, true);
+            }
+            rows = data ?? [];
+            render();
+        }
+
+        function render() {
+            const category = $('filterCategory').value;
+            const shown = category ? rows.filter(r => r.category === category) : rows;
+            const total = shown.reduce((s, r) => s + Number(r.amount), 0);
+
+            const from = $('fromDate').value;
+            const to = $('toDate').value;
+            const first = from || (shown.length ? shown[shown.length - 1].paid_on : today());
+            const last = to || (shown.length ? shown[0].paid_on : today());
+            const days = Math.max(1, Math.round((new Date(last) - new Date(first)) / 86400000) + 1);
+            $('sumTotal').textContent = money(total);
+            $('sumRange').textContent = from || to ? `${from ? fmtDate(from) : 'Start'} – ${to ? fmtDate(to) : 'Today'}` : 'All time';
+            $('sumCount').textContent = shown.length.toLocaleString('en-IN');
+            $('sumAvg').textContent = money(total / days);
+            $('sumAvgSub').textContent = `Over ${days} day${days === 1 ? '' : 's'}`;
+
+            const byCategory = new Map();
+            shown.forEach(r => byCategory.set(r.category, (byCategory.get(r.category) ?? 0) + Number(r.amount)));
+            const sorted = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
+            $('catCard').hidden = !sorted.length;
+            $('catBars').replaceChildren(...sorted.map(([name, amount]) => {
+                const bar = el('div', 'cat-bar');
+                const track = el('div', 'track');
+                const fill = el('div', 'fill');
+                fill.style.width = `${total ? (amount / total) * 100 : 0}%`;
+                track.append(fill);
+                bar.append(el('span', '', name), track, el('span', 'amt', money(amount)));
+                return bar;
+            }));
+
+            const list = $('exList');
+            if (!shown.length) {
+                list.replaceChildren(el('p', 'ex-empty', 'No expenses recorded for this selection.'));
+                return;
+            }
+            const nodes = [];
+            let lastDay = '';
+            shown.forEach(r => {
+                if (r.paid_on !== lastDay) {
+                    lastDay = r.paid_on;
+                    const dayTotal = shown.filter(x => x.paid_on === lastDay).reduce((s, x) => s + Number(x.amount), 0);
+                    nodes.push(el('div', 'ex-day', `${fmtDate(lastDay)} · ${money(dayTotal)}`));
+                }
+                const row = el('div', 'ex-row');
+                const actions = el('div', 'ex-actions');
+                const edit = el('button', 'btn light small', 'Edit');
+                edit.type = 'button';
+                edit.addEventListener('click', () => startEdit(r));
+                const del = el('button', 'btn danger small', 'Delete');
+                del.type = 'button';
+                del.addEventListener('click', () => deleteExpense(r));
+                actions.append(edit, del);
+                row.append(
+                    el('span', 'cat', r.category),
+                    el('span', 'muted', r.supplier || '—'),
+                    el('span', 'money', money(r.amount)),
+                    el('span', 'muted note', r.note),
+                    actions
+                );
+                nodes.push(row);
+            });
+            list.replaceChildren(...nodes);
+            setStatus(`${shown.length} payment${shown.length === 1 ? '' : 's'} shown.`);
+        }
+
+        function startEdit(r) {
+            editingId = r.expense_id;
+            if (!knownCategories.includes(r.category)) knownCategories.splice(knownCategories.length - 1, 0, r.category);
+            fillCategorySelects(r.category);
+            $('exSupplier').value = r.supplier;
+            $('exDate').value = r.paid_on;
+            $('exAmount').value = r.amount;
+            $('exNote').value = r.note;
+            $('exFormTitle').textContent = 'Edit payment';
+            $('exSave').textContent = 'Save changes';
+            $('exCancel').hidden = false;
+            $('exForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function resetForm() {
+            editingId = null;
+            $('exForm').reset();
+            $('exDate').value = today();
+            fillCategorySelects(knownCategories[0]);
+            $('exCustom').required = false;
+            $('exFormTitle').textContent = 'Record a payment';
+            $('exSave').textContent = 'Save payment';
+            $('exCancel').hidden = true;
+        }
+        $('exCancel').addEventListener('click', resetForm);
+
+        async function deleteExpense(r) {
+            if (!confirm(`Delete this ${money(r.amount)} ${r.category} record?`)) return;
+            const { error } = await supabase.from('cakes_expenses').delete().eq('expense_id', r.expense_id);
+            if (error) return setStatus(`Could not delete: ${error.message}`, true);
+            await loadCategories();
+            loadExpenses();
+        }
+
+        $('exForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const category = $('exCategory').value === NEW_CATEGORY ? $('exCustom').value.trim() : $('exCategory').value;
+            if (!category) return setStatus('Enter a category name.', true);
+            const payload = {
+                category,
+                supplier: $('exSupplier').value.trim(),
+                paid_on: $('exDate').value,
+                amount: Number($('exAmount').value),
+                note: $('exNote').value.trim()
+            };
+            $('exSave').disabled = true;
+            const { error } = editingId
+                ? await supabase.from('cakes_expenses').update(payload).eq('expense_id', editingId)
+                : await supabase.from('cakes_expenses').insert(payload);
+            $('exSave').disabled = false;
+            if (error) return setStatus(`Could not save payment: ${error.message}`, true);
+            const wasEditing = Boolean(editingId);
+            if (!knownCategories.includes(category)) knownCategories.splice(knownCategories.length - 1, 0, category);
+            resetForm();
+            await loadCategories();
+            await loadExpenses();
+            setStatus(wasEditing ? 'Payment updated.' : 'Payment recorded.');
+        });
+
+        async function init() {
+            $('exDate').value = today();
+            try {
+                await loadCategories();
+                fillCategorySelects(knownCategories[0]);
+                setRange('month');
+            } catch (error) {
+                setStatus(`Could not load Expenses: ${error.message}. Apply supabase-cakes-expenses.sql before first use.`, true);
+            }
+        }
+
+        document.addEventListener('cakes-expenses:auth-changed', init);
+        init();
+    </script>
+</body>
+</html>
