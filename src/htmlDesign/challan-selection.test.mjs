@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { deepStrictEqual, match, throws } from 'node:assert/strict';
 import { selectChallanItems } from './challan-selection.mjs';
+import { findChallanHeader } from './challan-header.mjs';
 
 const food = { productKey: 'food', name: 'Cake', nonFood: false };
 const packaging = { productKey: 'packaging', name: 'Spoon', nonFood: true };
@@ -34,4 +35,16 @@ test('rejects uncertain quantities, conflicting codes and packet units', () => {
 test('does not import when a table has missing rows or no verified food', () => {
     throws(() => selectChallanItems([row(2, 'Cake')], catalog), /missing or unreadable/);
     throws(() => selectChallanItems([row(1, 'Spoon')], catalog), /No food items could be verified/);
+});
+
+test('requires a complete ordered table header and accepts punctuation', () => {
+    const word = (text, x) => ({ text, bbox: { x0: x, y0: 100 } });
+    const headings = [
+        word('No.', 10), word('Item', 40), word('Code', 100),
+        word('Quantity', 160), word('Rate', 220), word('Amount', 280)
+    ];
+    deepStrictEqual(findChallanHeader(headings)?.item.text, 'Item');
+    deepStrictEqual(findChallanHeader(headings.filter(w => w.text !== 'Code')), null);
+    deepStrictEqual(findChallanHeader(headings.map(w => w.text === 'Code' ? word('Code', 300) : w)), null);
+    deepStrictEqual(findChallanHeader([...headings, word('Item', 50)]), null);
 });

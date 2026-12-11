@@ -1,5 +1,6 @@
 import { MATCH_ALIASES } from './catalog-additions.js?v=challan-import-20261211';
 import { normalize, selectChallanItems } from './challan-selection.mjs';
+import { findChallanHeader } from './challan-header.mjs';
 
 const launch = document.getElementById('challanLaunch');
 const panel = document.getElementById('challanPanel');
@@ -171,25 +172,9 @@ function parseDocumentIdentity(text) {
     return { orderNumber: orders[0], deliveryDate: date };
 }
 
-function tableRows(words, pageNumber, pageHeight) {
-    const header = words.find(word => word.text.toLowerCase() === 'quantity');
-    if (!header) {
-        if (words.some(word => /^(pcs|packet)$/i.test(word.text))) {
-            throw new Error(`Could not read the table header on page ${pageNumber}. No stock was changed.`);
-        }
-        return [];
-    }
+function tableRows(words, pageNumber, pageHeight, headings) {
+    const { quantity: header, item, code, rate, amount, no } = headings;
     const headerY = header.bbox.y0;
-    const nearHeader = word => Math.abs(word.bbox.y0 - headerY) < 25;
-    const findHeading = value => words.find(word => nearHeader(word) && word.text.toLowerCase() === value);
-    const no = findHeading('no');
-    const item = findHeading('item');
-    const code = findHeading('code');
-    const rate = findHeading('rate');
-    const amount = findHeading('amount');
-    if (!item || !code || !rate || !amount) {
-        throw new Error(`Could not read the table columns on page ${pageNumber}. No stock was changed.`);
-    }
     const subtotal = words.find(word => word.bbox.y0 > headerY && /^sub$/i.test(word.text));
     const bottom = subtotal ? subtotal.bbox.y0 - 4 : pageHeight - 55;
     const numberLeft = Math.max(0, no ? no.bbox.x0 - 18 : item.bbox.x0 - 75);
@@ -255,7 +240,19 @@ async function readChallan(buffer, catalog) {
             const result = await worker.recognize(canvas);
             text += `\n${result.data.text}`;
             const words = result.data.words;
-            const rows = tableRows(words, pageNumber, canvas.height);
+            let headings = findChallanHeader(words);
+            if (!headings) {
+                setStatus(`Rechecking the table headings on page ${pageNumber}…`);
+                await worker.setParameters({ tessedit_pageseg_mode: '6' });
+                const retry = await worker.recognize(canvas);
+                await worker.setParameters({ tessedit_pageseg_mode: '3' });
+                headings = findChallanHeader(retry.data.words);
+            }
+            if (!headings && (pageNumber === 1 || words.some(word =>
+                /^(pcs|packet|quantity|rate|amount)$/i.test(word.text)))) {
+                throw new Error(`Could not verify the table columns on page ${pageNumber}. Use a clearer PDF in the supported Sales Order layout. No stock was changed.`);
+            }
+            const rows = headings ? tableRows(words, pageNumber, canvas.height, headings) : [];
             await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
             for (const row of rows) {
                 row.numberCheck = await readDigits(worker, canvas, row.numberLeft,
