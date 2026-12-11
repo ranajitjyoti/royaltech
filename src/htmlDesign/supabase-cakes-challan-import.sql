@@ -1,10 +1,12 @@
 -- Run after supabase-cakes-current-stock.sql. Each import is one transaction.
 create table if not exists public.cakes_challan_imports (
     document_hash text primary key check (document_hash ~ '^[0-9a-f]{64}$'),
-    order_number text not null unique,
+    order_number text unique,
     delivery_date date not null,
     imported_at timestamptz not null default now()
 );
+
+alter table public.cakes_challan_imports alter column order_number drop not null;
 
 alter table public.cakes_challan_imports enable row level security;
 revoke all on public.cakes_challan_imports from public, anon, authenticated;
@@ -39,7 +41,7 @@ begin
         raise exception 'Only an authorized admin can import stock.';
     end if;
     if p_document_hash !~ '^[0-9a-f]{64}$'
-        or p_order_number is null or p_order_number !~ '^SAL-ORD-[0-9]{4}-[0-9]+$'
+        or (p_order_number is not null and p_order_number !~ '^SAL-ORD-[0-9]{4}-[0-9]+$')
         or p_delivery_date is null or p_delivery_date > (now() at time zone 'Asia/Kolkata')::date
         or p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 200 then
         raise exception 'Invalid challan identity, date, or stock items.';

@@ -49,6 +49,7 @@
         .challan-review-list { list-style: none; margin: 12px 0; }
         .challan-review-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #dcebe1; }
         .challan-review-row > span { overflow-wrap: anywhere; }
+        .challan-product-match { max-width: 100%; margin-top: 6px; padding: 6px; font: inherit; }
         .challan-quantity { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
         .challan-quantity button { width: 32px; height: 36px; border: 1px solid #b8d5c1; border-radius: 6px; background: #f0f7f3; font: inherit; font-weight: 700; cursor: pointer; }
         .challan-quantity input { width: 70px; min-height: 36px; border: 1px solid #b8d5c1; border-radius: 6px; text-align: center; font: inherit; }
@@ -1719,7 +1720,7 @@
             <strong>Import food stock</strong>
             <button type="button" id="challanClose" aria-label="Close">×</button>
         </div>
-        <p>Upload a PDF in the supplied Sales Order layout. Reading happens on this device; packaging and non-food products are skipped. Unclear or unmatched lines are not added, and must be added manually. Each order can be imported only once.</p>
+        <p>Upload a supported Sales Order or Delivery Challan PDF. Reading happens on this device; packaging and non-food products are skipped. Review all items before adding stock. For PDFs without an order number, only identical files are detected as duplicates.</p>
         <label for="challanFile">Delivery challan PDF</label>
         <input id="challanFile" type="file" accept=".pdf,application/pdf">
         <button type="button" id="challanImport">Upload and review food stock</button>
@@ -1745,7 +1746,7 @@
 
     <script type="module" src="./catalog-manager.js?v=challan-catalog-20261211"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
-    <script type="module" src="./challan-import.js?v=challan-review-20261211"></script>
+    <script type="module" src="./challan-import.js?v=challan-digital-20261211"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 

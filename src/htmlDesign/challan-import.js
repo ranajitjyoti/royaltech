@@ -1,6 +1,7 @@
 import { MATCH_ALIASES } from './catalog-additions.js?v=challan-import-20261211';
 import { normalize, selectChallanItems } from './challan-selection.mjs';
 import { findChallanHeader } from './challan-header.mjs';
+import { parseDigitalChallan } from './challan-digital.mjs';
 
 const launch = document.getElementById('challanLaunch');
 const panel = document.getElementById('challanPanel');
@@ -83,22 +84,45 @@ function showDetails(lines) {
     }));
 }
 
-function showReview(result, documentHash) {
-    pendingImport = { ...result, documentHash };
-    reviewInfo.textContent = `${result.orderNumber} · Delivery date: ${result.deliveryDate}`;
+function showReview(result, documentHash, catalog) {
+    const products = new Map();
+    for (const matches of catalog.values()) {
+        for (const product of matches.values()) {
+            if (!product.nonFood) products.set(product.productKey, product);
+        }
+    }
+    pendingImport = { ...result, documentHash, products };
+    reviewInfo.textContent = result.orderNumber
+        ? `${result.orderNumber} · Delivery date: ${result.deliveryDate}`
+        : `Delivery date: ${result.deliveryDate}. No order number: only this exact PDF is checked for duplicates.`;
     reviewStatus.textContent = '';
     reviewStatus.classList.remove('error');
     reviewItems.replaceChildren(...result.items.map((item, index) => {
         const row = document.createElement('li');
         row.className = 'challan-review-row';
+        const label = item.name ?? item.sourceName;
         const name = document.createElement('span');
-        name.textContent = item.name;
+        name.textContent = item.sourceName
+            ? `${item.sourceName} · Challan rate: ₹${(item.challanRate / 100).toFixed(2)}`
+            : item.name;
+        if (item.requiresMatch) {
+            const select = document.createElement('select');
+            select.className = 'challan-product-match';
+            select.dataset.index = String(index);
+            select.setAttribute('aria-label', `Choose catalog item for ${item.sourceName}`);
+            select.add(new Option('Choose food item or skip', ''));
+            select.add(new Option('Skip this item', '__skip__'));
+            for (const product of [...products.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+                select.add(new Option(`${product.name} — ${product.category}`, product.productKey));
+            }
+            name.append(document.createElement('br'), select);
+        }
         const controls = document.createElement('div');
         controls.className = 'challan-quantity';
         const decrease = document.createElement('button');
         decrease.type = 'button';
         decrease.textContent = '−';
-        decrease.setAttribute('aria-label', `Decrease quantity for ${item.name}`);
+        decrease.setAttribute('aria-label', `Decrease quantity for ${label}`);
         const quantity = document.createElement('input');
         quantity.type = 'number';
         quantity.inputMode = 'numeric';
@@ -107,11 +131,11 @@ function showReview(result, documentHash) {
         quantity.step = '1';
         quantity.value = String(item.quantity);
         quantity.dataset.index = String(index);
-        quantity.setAttribute('aria-label', `Quantity for ${item.name}`);
+        quantity.setAttribute('aria-label', `Quantity for ${label}`);
         const increase = document.createElement('button');
         increase.type = 'button';
         increase.textContent = '+';
-        increase.setAttribute('aria-label', `Increase quantity for ${item.name}`);
+        increase.setAttribute('aria-label', `Increase quantity for ${label}`);
         decrease.addEventListener('click', () => {
             if (quantity.checkValidity() && Number(quantity.value) > 1) quantity.stepDown();
         });
@@ -151,21 +175,51 @@ review.addEventListener('cancel', event => {
 
 confirmReview.addEventListener('click', async () => {
     if (busy || !pendingImport) return;
+    const currentImport = pendingImport;
+    const matches = [...reviewItems.querySelectorAll('select')];
+    const unresolved = matches.find(select => !select.value);
+    if (unresolved) {
+        reviewStatus.textContent = 'Choose a catalog food item or skip each unmatched item.';
+        reviewStatus.classList.add('error');
+        unresolved.focus();
+        return;
+    }
     const quantities = [...reviewItems.querySelectorAll('input')];
-    const invalid = quantities.find(quantity => !quantity.checkValidity()
-        || !/^[1-9]\d*$/.test(quantity.value));
+    const invalid = quantities.find(quantity => {
+        const selected = reviewItems.querySelector(`select[data-index="${quantity.dataset.index}"]`);
+        return selected?.value !== '__skip__' && (!quantity.checkValidity() || !/^[1-9]\d*$/.test(quantity.value));
+    });
     if (invalid) {
         reviewStatus.textContent = 'Enter a whole quantity from 1 to 100,000 for each item.';
         reviewStatus.classList.add('error');
         invalid.focus();
         return;
     }
-    const currentImport = pendingImport;
-    const items = currentImport.items.map((item, index) => ({
-        ...item, quantity: Number(quantities[index].value)
-    }));
+    const items = [];
+    const skipped = [...currentImport.skipped];
+    for (let index = 0; index < currentImport.items.length; index++) {
+        const item = currentImport.items[index];
+        const selected = reviewItems.querySelector(`select[data-index="${index}"]`);
+        if (selected?.value === '__skip__') {
+            skipped.push(`${item.sourceName}: skipped during review.`);
+            continue;
+        }
+        const product = selected ? currentImport.products.get(selected.value) : item;
+        if (!product || product.nonFood) {
+            reviewStatus.textContent = 'Choose a valid food item for each unmatched row.';
+            reviewStatus.classList.add('error');
+            return;
+        }
+        const { nonFood, sourceName, challanRate, requiresMatch, ...stockItem } = product;
+        items.push({ ...stockItem, quantity: Number(quantities[index].value) });
+    }
+    if (!items.length) {
+        reviewStatus.textContent = 'Choose at least one food item to add.';
+        reviewStatus.classList.add('error');
+        return;
+    }
     busy = true;
-    review.querySelectorAll('button, input').forEach(control => { control.disabled = true; });
+    review.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
     reviewStatus.textContent = 'Adding food stock…';
     reviewStatus.classList.remove('error');
     try {
@@ -180,7 +234,8 @@ confirmReview.addEventListener('click', async () => {
         pendingImport = null;
         input.value = '';
         review.close();
-        setStatus(`Added ${items.length} food lines dated ${currentImport.deliveryDate}. ${currentImport.skipped.length} lines were skipped; add missing food manually. This challan cannot be imported again.`);
+        showDetails(skipped);
+        setStatus(`Added ${items.length} food lines dated ${currentImport.deliveryDate}. ${skipped.length} lines were skipped; add missing food manually. This exact PDF cannot be imported again.`);
         document.dispatchEvent(new CustomEvent('cakes-stock:auth-changed'));
     } catch (error) {
         console.error('Challan import failed:', error);
@@ -188,7 +243,7 @@ confirmReview.addEventListener('click', async () => {
         reviewStatus.classList.add('error');
     } finally {
         busy = false;
-        review.querySelectorAll('button, input').forEach(control => { control.disabled = false; });
+        review.querySelectorAll('button, input, select').forEach(control => { control.disabled = false; });
     }
 });
 
@@ -352,6 +407,13 @@ async function readChallan(buffer, catalog) {
     const pages = [];
     let text = '';
     try {
+        const textPages = [];
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+            const page = await pdf.getPage(pageNumber);
+            textPages.push((await page.getTextContent()).items);
+        }
+        const digitalResult = parseDigitalChallan(textPages, catalog);
+        if (digitalResult) return digitalResult;
         worker = await window.Tesseract.createWorker('eng');
         for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
             setStatus(`Reading page ${pageNumber} of ${pdf.numPages} on this device…`);
@@ -442,7 +504,7 @@ button.addEventListener('click', async () => {
         const result = await readChallan(buffer, catalog);
         showDetails(result.skipped);
         setStatus('Review the detected food items before adding stock.');
-        showReview(result, documentHash);
+        showReview(result, documentHash, catalog);
     } catch (error) {
         console.error('Challan import failed:', error);
         setStatus(error instanceof Error ? error.message : 'Could not import this PDF. No confirmed changes.', true);
