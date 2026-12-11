@@ -11,13 +11,15 @@ export function findChallanHeader(words) {
         const codes = nearby('code');
         const rates = nearby('rate');
         const amounts = nearby('amount');
-        if (items.length !== 1 || codes.length !== 1 || rates.length !== 1 || amounts.length !== 1) continue;
+        if (items.length !== 1 || codes.length !== 1 || rates.length > 1 || amounts.length > 1) continue;
         const [item] = items;
         const [code] = codes;
         const [rate] = rates;
         const [amount] = amounts;
         if (!(item.bbox.x0 < code.bbox.x0 && code.bbox.x0 < quantity.bbox.x0
-            && quantity.bbox.x0 < rate.bbox.x0 && rate.bbox.x0 < amount.bbox.x0)) continue;
+            && (!rate || quantity.bbox.x0 < rate.bbox.x0)
+            && (!amount || quantity.bbox.x0 < amount.bbox.x0)
+            && (!rate || !amount || rate.bbox.x0 < amount.bbox.x0))) continue;
         const numbers = nearby('no');
         matches.push({ quantity, item, code, rate, amount, no: numbers.length === 1 ? numbers[0] : null });
     }

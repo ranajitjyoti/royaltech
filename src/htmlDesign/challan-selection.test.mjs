@@ -12,7 +12,7 @@ const catalog = new Map([
 const row = (number, name, changes = {}) => ({
     numberCheck: String(number), item: name, code: name,
     unit: { text: 'PCS' }, quantityWord: { text: '2', confidence: 95 },
-    quantityCheck: '2', rate: 100, amount: 200, ...changes
+    quantityCheck: '2', ...changes
 });
 
 test('imports verified food and skips non-food items', () => {
@@ -37,13 +37,14 @@ test('does not import when a table has missing rows or no verified food', () => 
     throws(() => selectChallanItems([row(1, 'Spoon')], catalog), /No food items could be verified/);
 });
 
-test('requires a complete ordered table header and accepts punctuation', () => {
+test('requires ordered item, code and quantity headings but not price columns', () => {
     const word = (text, x) => ({ text, bbox: { x0: x, y0: 100 } });
     const headings = [
         word('No.', 10), word('Item', 40), word('Code', 100),
         word('Quantity', 160), word('Rate', 220), word('Amount', 280)
     ];
     deepStrictEqual(findChallanHeader(headings)?.item.text, 'Item');
+    deepStrictEqual(findChallanHeader(headings.filter(w => !['Rate', 'Amount'].includes(w.text)))?.item.text, 'Item');
     deepStrictEqual(findChallanHeader(headings.filter(w => w.text !== 'Code')), null);
     deepStrictEqual(findChallanHeader(headings.map(w => w.text === 'Code' ? word('Code', 300) : w)), null);
     deepStrictEqual(findChallanHeader([...headings, word('Item', 50)]), null);

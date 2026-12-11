@@ -5,7 +5,10 @@
 Run `src/htmlDesign/supabase-cakes-challan-import.sql` in the Supabase SQL Editor
 after `supabase-cakes-current-stock.sql`. Sign in as a stock admin on Order Cakes
 and use **Import food stock** to select a PDF. Review the detected quantities and
-adjust them if needed; stock is updated only after confirming the review.
+adjust them if needed; stock is updated only after selecting **Add stock**.
+The importer reads item names and quantities, plus the delivery date and order
+number where present for stock history and duplicate checks. It does not import
+challan prices; stock uses the catalog price.
 
 The importer supports the supplied scanned Sales Order layout and the supplied
 text-based Delivery Challan layout. Other layouts may not be recognized. PDF

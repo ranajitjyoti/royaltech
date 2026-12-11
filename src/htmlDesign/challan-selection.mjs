@@ -36,9 +36,8 @@ export function selectChallanItems(pages, catalog) {
         if (!row.unit || !/^pcs$/i.test(row.unit.text) || !row.quantityWord
             || !/^[1-9]\d*$/.test(row.quantityWord.text) || row.quantityWord.confidence < 70
             || row.quantityCheck !== row.quantityWord.text || !Number.isSafeInteger(quantity)
-            || quantity > 100000 || row.rate === null || row.amount === null || row.rate <= 0 || row.amount <= 0
-            || row.rate * quantity !== row.amount) {
-            skipped.push(`${label}: unit, quantity, or value could not be verified; not imported.`);
+            || quantity > 100000) {
+            skipped.push(`${label}: unit or quantity could not be verified; not imported.`);
             continue;
         }
         const { nonFood, ...product } = candidates[0];

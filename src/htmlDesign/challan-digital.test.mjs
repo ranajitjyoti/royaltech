@@ -23,7 +23,7 @@ test('reads text-based challan and leaves unmatched food for explicit selection'
     const result = parseDigitalChallan(pdfRows(), catalog);
     equal(result.deliveryDate, '2026-12-11');
     equal(result.orderNumber, null);
-    deepStrictEqual(result.items, [{ sourceName: 'PINEAPPLE', quantity: 11, challanRate: 2500, requiresMatch: true }]);
+    deepStrictEqual(result.items, [{ sourceName: 'PINEAPPLE', quantity: 11, requiresMatch: true }]);
 });
 
 test('matches food and skips non-food using the catalog', () => {
@@ -31,9 +31,16 @@ test('matches food and skips non-food using the catalog', () => {
     throws(() => parseDigitalChallan(pdfRows('Spoon'), catalog), /No food items could be reviewed/);
 });
 
-test('rejects inconsistent quantities, totals and dates', () => {
-    throws(() => parseDigitalChallan(pdfRows('Cake', '10 PCS'), catalog), /Could not verify a challan row/);
-    throws(() => parseDigitalChallan(pdfRows('Cake', '11 PCS', '276.00'), catalog), /totals could not be verified/);
+test('reads item and quantity without price columns or totals', () => {
+    const pages = pdfRows('Cake');
+    pages[0] = pages[0].filter(item => item.transform[4] < 375
+        && !/^(?:Total Quantity|Grand Total)$/.test(item.str));
+    equal(parseDigitalChallan(pages, catalog).items[0].quantity, 11);
+    equal(parseDigitalChallan(pdfRows('Cake', '11 PCS', '276.00'), catalog).items[0].quantity, 11);
+});
+
+test('rejects inconsistent quantities and dates', () => {
+    throws(() => parseDigitalChallan(pdfRows('Cake', '10 PCS'), catalog), /quantity total could not be verified/);
     const pages = pdfRows();
     pages[0][0].str = 'Delivery Date: 31-02-2026';
     throws(() => parseDigitalChallan(pages, catalog), /date could not be verified/);

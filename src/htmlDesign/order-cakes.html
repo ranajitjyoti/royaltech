@@ -47,12 +47,12 @@
         .challan-review h2 { font-size: 1.1rem; }
         .challan-review p { margin: 10px 0; }
         .challan-review-list { list-style: none; margin: 12px 0; }
-        .challan-review-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #dcebe1; }
-        .challan-review-row > span { overflow-wrap: anywhere; }
+        .challan-review-row { padding: 10px 0; border-bottom: 1px solid #dcebe1; }
+        .challan-review-row [hidden] { display: none; }
+        .challan-review-row .di-name { white-space: normal; overflow-wrap: anywhere; }
         .challan-product-match { max-width: 100%; margin-top: 6px; padding: 6px; font: inherit; }
-        .challan-quantity { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
-        .challan-quantity button { width: 32px; height: 36px; border: 1px solid #b8d5c1; border-radius: 6px; background: #f0f7f3; font: inherit; font-weight: 700; cursor: pointer; }
-        .challan-quantity input { width: 70px; min-height: 36px; border: 1px solid #b8d5c1; border-radius: 6px; text-align: center; font: inherit; }
+        .challan-quantity { flex-shrink: 0; }
+        .challan-quantity input { width: 56px; height: 26px; border: 0; background: transparent; color: white; text-align: center; font: inherit; font-weight: 700; }
         .challan-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
         .challan-review-actions button { padding: 10px 14px; border: 1px solid #216b42; border-radius: 8px; background: white; color: #216b42; font: inherit; font-weight: 700; cursor: pointer; }
         .challan-review-actions .challan-confirm { background: #216b42; color: white; }
@@ -1740,13 +1740,13 @@
         <p id="challanReviewStatus" role="status" aria-live="polite"></p>
         <div class="challan-review-actions">
             <button type="button" id="challanCancel">Cancel</button>
-            <button type="button" class="challan-confirm" id="challanConfirm">Confirm and add stock</button>
+            <button type="button" class="challan-confirm" id="challanConfirm">Add stock</button>
         </div>
     </dialog>
 
     <script type="module" src="./catalog-manager.js?v=challan-catalog-20261211"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
-    <script type="module" src="./challan-import.js?v=challan-digital-20261211"></script>
+    <script type="module" src="./challan-import.js?v=challan-quantity-20261211"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
