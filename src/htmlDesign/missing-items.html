@@ -227,6 +227,12 @@
         }
         .refund-lot-btn:hover { background: #c8e6d2; }
         .refund-lot-btn:disabled { opacity: 0.5; cursor: wait; }
+        .bulk-refund { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.8rem; }
+        .bulk-refund[hidden] { display: none; }
+        .bulk-refund label, .missing-select { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .missing-select { margin-top: 8px; color: #1a6b3a; font-size: 0.75rem; font-weight: 600; }
+        .bulk-refund input, .missing-select input { accent-color: #2e8b57; }
+        .bulk-refund-status { width: 100%; margin: 0; color: #684b0b; }
         .missing-lot-edit > summary { padding: 6px 0 2px; color: #2e8b57; font-size: 0.72rem; cursor: pointer; }
         .missing-lot-edit form { display: grid; gap: 8px; padding-top: 8px; }
         .missing-lot-edit label { display: grid; gap: 3px; color: #4a7c5e; font-weight: 600; }
@@ -536,6 +542,12 @@
             </div>
         </div>
         <input class="missing-search" id="missingItemsSearch" type="search" placeholder="Search missing items…" aria-label="Search missing items" autocomplete="off">
+        <div class="bulk-refund" id="bulkRefundSection">
+            <label><input type="checkbox" id="selectAllMissing"> Select all visible missing lots</label>
+            <button class="refresh-button" id="refundSelectedMissing" type="button" disabled>Mark selected refunded</button>
+            <span id="bulkRefundCount">0 lots selected</span>
+            <p class="bulk-refund-status" id="bulkRefundStatus" role="status" aria-live="polite">Selection follows the date range and search. Damaged and already refunded lots are excluded.</p>
+        </div>
         <section class="missing-grid" id="missingItemsGrid" aria-label="Missing items"></section>
         <section class="missing-delete" id="missingDeleteSection" hidden>
             <p id="missingDeleteDescription"></p>
@@ -563,11 +575,18 @@
         const deleteButton = document.getElementById('deleteRefundedLots');
         const deleteDescription = document.getElementById('missingDeleteDescription');
         const deleteStatus = document.getElementById('missingDeleteStatus');
+        const bulkSection = document.getElementById('bulkRefundSection');
+        const selectAllMissing = document.getElementById('selectAllMissing');
+        const refundSelectedButton = document.getElementById('refundSelectedMissing');
+        const bulkCount = document.getElementById('bulkRefundCount');
+        const bulkStatus = document.getElementById('bulkRefundStatus');
+        const selectedMissingIds = new Set();
         let lots = [];
         let currentFilter = 'active';
         let isLoading = false;
         let isDeleting = false;
         let isSavingLot = false;
+        let isBulkRefunding = false;
         let hasLoadedLots = false;
         // dateRange: { days: number (0=all), from: Date|null, to: Date|null }
         let dateRange = { days: 0, from: null, to: null };
@@ -704,6 +723,40 @@
             return dateLots.filter(lot => currentFilter === 'refunded' ? lot.refunded_at : !lot.refunded_at);
         }
 
+        function visibleMissingLots() {
+            if (currentFilter === 'refunded') return [];
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            const dateWin = getActiveDateWindow();
+            return lots.filter(lot => !lot.refunded_at && (lot.lot_type || 'missing') === 'missing'
+                && lotInWindow(lot, dateWin) && lot.name.toLocaleLowerCase().includes(query));
+        }
+
+        function syncBulkSelection() {
+            const eligible = visibleMissingLots();
+            const eligibleIds = new Set(eligible.map(lot => lot.lot_id));
+            for (const id of selectedMissingIds) {
+                if (!eligibleIds.has(id)) selectedMissingIds.delete(id);
+            }
+            const busy = isLoading || isDeleting || isSavingLot || isBulkRefunding || !hasLoadedLots;
+            bulkSection.hidden = currentFilter === 'refunded';
+            selectAllMissing.disabled = busy || eligible.length === 0;
+            selectAllMissing.checked = eligible.length > 0 && selectedMissingIds.size === eligible.length;
+            selectAllMissing.indeterminate = selectedMissingIds.size > 0 && !selectAllMissing.checked;
+            refundSelectedButton.disabled = busy || selectedMissingIds.size === 0;
+            bulkCount.textContent = `${selectedMissingIds.size} lot${selectedMissingIds.size === 1 ? '' : 's'} selected`;
+            grid.querySelectorAll('[data-select-missing-lot]').forEach(input => {
+                input.checked = selectedMissingIds.has(input.dataset.selectMissingLot);
+                input.disabled = busy;
+            });
+            grid.querySelectorAll('[data-select-missing-product]').forEach(input => {
+                const productLots = eligible.filter(lot => lot.product_key === input.dataset.selectMissingProduct);
+                const count = productLots.filter(lot => selectedMissingIds.has(lot.lot_id)).length;
+                input.checked = productLots.length > 0 && count === productLots.length;
+                input.indeterminate = count > 0 && count < productLots.length;
+                input.disabled = busy;
+            });
+        }
+
         function updateStatus(selectedLots) {
             const refunded = currentFilter === 'refunded';
             const productCount = new Set(selectedLots.map(l => l.product_key)).size;
@@ -725,18 +778,31 @@
         }
 
         async function refundLot(lotId, btn) {
+            if (isLoading || isDeleting || isSavingLot || isBulkRefunding || !hasLoadedLots) return;
             if (!confirm('Mark this lot as refunded? It will no longer count as missing stock.')) return;
+            isSavingLot = true;
+            syncBulkSelection();
             btn.disabled = true;
             btn.textContent = 'Saving…';
-            const { error } = await supabase.from(TABLE).update({ refunded_at: new Date().toISOString() }).eq('lot_id', lotId);
-            if (error) {
+            try {
+                if (!await requestAccess()) throw new Error('Admin sign-in is required.');
+                const refundedAt = new Date().toISOString();
+                const { data, error } = await supabase.from(TABLE).update({ refunded_at: refundedAt })
+                    .eq('lot_id', lotId).is('refunded_at', null).select('lot_id');
+                if (error) throw error;
+                if (!Array.isArray(data) || data.length !== 1 || data[0].lot_id !== lotId) {
+                    throw new Error('The lot changed or is no longer available. Refresh before trying again.');
+                }
+                lots = lots.map(l => l.lot_id === lotId ? { ...l, refunded_at: refundedAt } : l);
+                renderLots();
+            } catch (error) {
+                alert('Could not mark as refunded: ' + (error?.message || String(error)));
+            } finally {
+                isSavingLot = false;
                 btn.disabled = false;
                 btn.textContent = '✔ Mark Refunded';
-                alert('Could not mark as refunded: ' + error.message);
-                return;
+                syncBulkSelection();
             }
-            lots = lots.map(l => l.lot_id === lotId ? { ...l, refunded_at: new Date().toISOString() } : l);
-            renderLots();
         }
 
         function setFilter(f) {
@@ -795,7 +861,7 @@
             details.append(heading, form);
 
             async function changeLot(removeLot) {
-                if (isLoading || isDeleting || isSavingLot || !hasLoadedLots) {
+                if (isLoading || isDeleting || isSavingLot || isBulkRefunding || !hasLoadedLots) {
                     message.textContent = 'Another operation is in progress. Try again after it finishes.';
                     return;
                 }
@@ -821,6 +887,7 @@
                 }
 
                 isSavingLot = true;
+                syncBulkSelection();
                 refreshButton.disabled = true;
                 deleteButton.disabled = true;
                 quantity.disabled = true;
@@ -857,6 +924,7 @@
                     status.textContent = message.textContent;
                 } finally {
                     isSavingLot = false;
+                    syncBulkSelection();
                     refreshButton.disabled = false;
                     deleteButton.disabled = !hasLoadedLots || currentFilter !== 'refunded'
                         || !lots.some(item => item.refunded_at && lotInWindow(item, getActiveDateWindow()));
@@ -889,6 +957,21 @@
                 badge.textContent = `✔ Refunded ${formatTimestamp(lot.refunded_at)}`;
                 row.append(badge);
             } else {
+                if (lotType === 'missing') {
+                    const label = document.createElement('label');
+                    label.className = 'missing-select';
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.dataset.selectMissingLot = lot.lot_id;
+                    checkbox.setAttribute('aria-label', `Select ${lot.name} lot recorded ${formatTimestamp(lot.recorded_at)}`);
+                    checkbox.addEventListener('change', () => {
+                        if (checkbox.checked) selectedMissingIds.add(lot.lot_id);
+                        else selectedMissingIds.delete(lot.lot_id);
+                        syncBulkSelection();
+                    });
+                    label.append(checkbox, document.createTextNode('Select lot'));
+                    row.append(label);
+                }
                 const refundBtn = document.createElement('button');
                 refundBtn.className = 'refund-lot-btn';
                 refundBtn.type = 'button';
@@ -906,7 +989,7 @@
             const selectedLots = summaryLots(dateLots);
             updateStatus(selectedLots);
             deleteSection.hidden = currentFilter !== 'refunded';
-            deleteButton.disabled = isLoading || isDeleting || isSavingLot || !hasLoadedLots || selectedLots.length === 0;
+            deleteButton.disabled = isLoading || isDeleting || isSavingLot || isBulkRefunding || !hasLoadedLots || selectedLots.length === 0;
             deleteDescription.textContent = `Delete ${selectedLots.length} refunded lot${selectedLots.length === 1 ? '' : 's'} for ${formatDateWindow(dateWin)}. Search does not limit deletion. Active lots are not deleted.`;
             if (document.getElementById('summaryAmountCard').open) updateWhatsAppReport(selectedLots);
             const products = new Map();
@@ -945,6 +1028,7 @@
                     ? `No items match "${searchInput.value.trim()}".`
                     : lots.length ? 'No lots match the selected filters.' : 'No lots have been recorded yet.';
                 grid.replaceChildren(empty);
+                syncBulkSelection();
                 return;
             }
 
@@ -1039,17 +1123,38 @@
                 details.addEventListener('toggle', () => {
                     summary.textContent = `${details.open ? 'Less' : 'More'} · ${totalShownLots} ${countType} lot${totalShownLots === 1 ? '' : 's'}`;
                 });
-                info.append(titleRow, details);
+                info.append(titleRow);
+                const missingLots = product.lotsByType.get('missing')?.active || [];
+                if (missingLots.length) {
+                    const label = document.createElement('label');
+                    label.className = 'missing-select';
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.dataset.selectMissingProduct = productKey;
+                    checkbox.setAttribute('aria-label', `Select missing lots for ${product.name}`);
+                    checkbox.addEventListener('change', () => {
+                        missingLots.forEach(lot => {
+                            if (checkbox.checked) selectedMissingIds.add(lot.lot_id);
+                            else selectedMissingIds.delete(lot.lot_id);
+                        });
+                        syncBulkSelection();
+                    });
+                    label.append(checkbox, document.createTextNode(`Select ${missingLots.length} missing lot${missingLots.length === 1 ? '' : 's'}`));
+                    info.append(label);
+                }
+                info.append(details);
                 card.append(media, info);
                 return card;
             });
             grid.replaceChildren(...cards);
+            syncBulkSelection();
         }
 
         async function loadMissingItems() {
-            if (isLoading || isDeleting || isSavingLot) return;
+            if (isLoading || isDeleting || isSavingLot || isBulkRefunding) return;
             isLoading = true;
             hasLoadedLots = false;
+            syncBulkSelection();
             refreshButton.disabled = true;
             deleteButton.disabled = true;
             status.classList.remove('error');
@@ -1084,6 +1189,7 @@
                 isLoading = false;
                 refreshButton.disabled = false;
                 deleteButton.disabled = !hasLoadedLots || currentFilter !== 'refunded' || !lots.some(lot => lot.refunded_at && lotInWindow(lot, getActiveDateWindow()));
+                syncBulkSelection();
             }
         }
 
@@ -1128,7 +1234,7 @@
         });
 
         deleteButton.addEventListener('click', async () => {
-            if (isLoading || isDeleting || isSavingLot || !hasLoadedLots || currentFilter !== 'refunded') return;
+            if (isLoading || isDeleting || isSavingLot || isBulkRefunding || !hasLoadedLots || currentFilter !== 'refunded') return;
             const dateWin = getActiveDateWindow();
             const selected = lots.filter(lot => lot.refunded_at && lotInWindow(lot, dateWin));
             if (!selected.length) return;
@@ -1166,6 +1272,53 @@
                 isDeleting = false;
                 hasLoadedLots = false;
                 renderLots();
+                await loadMissingItems();
+            }
+        });
+
+        selectAllMissing.addEventListener('change', () => {
+            visibleMissingLots().forEach(lot => {
+                if (selectAllMissing.checked) selectedMissingIds.add(lot.lot_id);
+                else selectedMissingIds.delete(lot.lot_id);
+            });
+            syncBulkSelection();
+        });
+
+        refundSelectedButton.addEventListener('click', async () => {
+            if (isLoading || isDeleting || isSavingLot || isBulkRefunding || !hasLoadedLots) return;
+            const selected = visibleMissingLots().filter(lot => selectedMissingIds.has(lot.lot_id));
+            if (!selected.length) return;
+            const dateWin = getActiveDateWindow();
+            if (!confirm(`Mark ${selected.length} selected missing lot${selected.length === 1 ? '' : 's'} as refunded? They will no longer count as missing stock. Current stock will not change.`)) return;
+            isBulkRefunding = true;
+            refreshButton.disabled = true;
+            deleteButton.disabled = true;
+            syncBulkSelection();
+            bulkStatus.textContent = 'Marking selected lots as refunded…';
+            let refundedCount = 0;
+            try {
+                if (!await requestAccess()) throw new Error('Admin sign-in is required.');
+                const refundedAt = new Date().toISOString();
+                for (let offset = 0; offset < selected.length; offset += 100) {
+                    const ids = selected.slice(offset, offset + 100).map(lot => lot.lot_id);
+                    let query = supabase.from(TABLE).update({ refunded_at: refundedAt })
+                        .in('lot_id', ids).is('refunded_at', null).eq('lot_type', 'missing');
+                    if (dateWin?.from) query = query.gte('recorded_at', dateWin.from.toISOString());
+                    if (dateWin?.to) query = query.lt('recorded_at', new Date(dateWin.to.getTime() + 1).toISOString());
+                    const { data, error } = await query.select('lot_id');
+                    if (error) throw error;
+                    if (!Array.isArray(data)) throw new Error('The server did not confirm which lots were refunded.');
+                    const confirmedIds = new Set(data.map(lot => lot.lot_id).filter(id => ids.includes(id)));
+                    refundedCount += confirmedIds.size;
+                    if (confirmedIds.size !== ids.length) throw new Error('Some lots changed or could not be refunded.');
+                }
+                bulkStatus.textContent = `Marked ${refundedCount} missing lot${refundedCount === 1 ? '' : 's'} as refunded.`;
+            } catch (error) {
+                bulkStatus.textContent = `Refund incomplete (${refundedCount} confirmed): ${error?.message || String(error)}. Check the refreshed list before retrying.`;
+            } finally {
+                selectedMissingIds.clear();
+                isBulkRefunding = false;
+                hasLoadedLots = false;
                 await loadMissingItems();
             }
         });
