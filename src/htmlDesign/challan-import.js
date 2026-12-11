@@ -10,6 +10,7 @@ const input = document.getElementById('challanFile');
 const button = document.getElementById('challanImport');
 const status = document.getElementById('challanStatus');
 const details = document.getElementById('challanDetails');
+const notice = document.getElementById('challanNotice');
 const review = document.getElementById('challanReview');
 const reviewInfo = document.getElementById('challanReviewInfo');
 const reviewItems = document.getElementById('challanReviewItems');
@@ -25,6 +26,25 @@ const MAX_FILE_SIZE = 15 * 1024 * 1024;
 let busy = false;
 let accessRequest = 0;
 let pendingImport = null;
+let noticeTimer;
+
+function setPanelOpen(open) {
+    panel.hidden = !open;
+    launch.setAttribute('aria-expanded', String(open));
+}
+
+function hideNotice() {
+    clearTimeout(noticeTimer);
+    notice.hidden = true;
+}
+
+function showNotice(message, isError = false) {
+    clearTimeout(noticeTimer);
+    notice.textContent = message;
+    notice.classList.toggle('error', isError);
+    notice.hidden = false;
+    if (!isError) noticeTimer = setTimeout(hideNotice, 8000);
+}
 
 function requestStock(action, data = {}, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
@@ -50,7 +70,8 @@ async function updateAccess() {
         if (request !== accessRequest) return;
         launch.hidden = !allowed;
         if (!allowed) {
-            panel.hidden = true;
+            setPanelOpen(false);
+            hideNotice();
             if (review.open && !busy) {
                 review.close();
                 pendingImport = null;
@@ -64,8 +85,22 @@ async function updateAccess() {
     }
 }
 
-launch.addEventListener('click', () => { panel.hidden = false; input.focus(); });
-close.addEventListener('click', () => { panel.hidden = true; });
+launch.addEventListener('click', () => {
+    const open = panel.hidden;
+    hideNotice();
+    setPanelOpen(open);
+    if (open && !input.disabled) input.focus();
+});
+close.addEventListener('click', () => { setPanelOpen(false); });
+function dismissPanelOutside(event) {
+    if (!panel.hidden && !panel.contains(event.target) && !launch.contains(event.target)) setPanelOpen(false);
+}
+document.addEventListener('click', dismissPanelOutside);
+document.addEventListener('focusin', dismissPanelOutside);
+document.addEventListener('click', event => {
+    if (!notice.hidden && !notice.contains(event.target) && !launch.contains(event.target)
+        && !review.contains(event.target)) hideNotice();
+});
 document.addEventListener('cakes-stock:auth-changed', updateAccess);
 document.addEventListener('cakes-stock:ready', updateAccess);
 window.addEventListener('focus', updateAccess);
@@ -187,9 +222,11 @@ function cancelPendingImport() {
     pendingImport = null;
     input.value = '';
     review.close();
-    setStatus(saveAttempted
+    const message = saveAttempted
         ? 'Review closed. Check Current Stock before retrying the import.'
-        : 'Import cancelled. No stock was added.');
+        : 'Import cancelled. No stock was added.';
+    setStatus(message);
+    showNotice(message, Boolean(saveAttempted));
 }
 
 cancelReview.addEventListener('click', cancelPendingImport);
@@ -260,7 +297,9 @@ confirmReview.addEventListener('click', async () => {
         input.value = '';
         review.close();
         showDetails(skipped);
-        setStatus(`Added ${items.length} food lines dated ${currentImport.deliveryDate}. ${skipped.length} lines were skipped; add missing food manually. This exact PDF cannot be imported again.`);
+        const message = `Added ${items.length} food lines dated ${currentImport.deliveryDate}. ${skipped.length} lines were skipped; add missing food manually. This exact PDF cannot be imported again.`;
+        setStatus(message);
+        showNotice(`${message} Open Import food stock to view details.`);
         document.dispatchEvent(new CustomEvent('cakes-stock:auth-changed'));
     } catch (error) {
         console.error('Challan import failed:', error);
@@ -455,10 +494,13 @@ button.addEventListener('click', async () => {
         const result = await readChallan(buffer, catalog);
         showDetails(result.skipped);
         setStatus('Review the detected food items before adding stock.');
+        setPanelOpen(false);
         showReview(result, documentHash, catalog);
     } catch (error) {
         console.error('Challan import failed:', error);
-        setStatus(error instanceof Error ? error.message : 'Could not import this PDF. No confirmed changes.', true);
+        const message = error instanceof Error ? error.message : 'Could not import this PDF. No confirmed changes.';
+        setStatus(message, true);
+        if (panel.hidden && !launch.hidden) showNotice(message, true);
     } finally {
         busy = false;
         button.disabled = false;

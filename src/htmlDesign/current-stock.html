@@ -686,6 +686,22 @@
         }
         .stock-return-lot[hidden] { display: none; }
         .stock-return-lot:disabled { opacity: 0.65; cursor: wait; }
+        .stock-missing-lot {
+            margin: 8px 0 0 8px;
+            padding: 6px 10px;
+            border: 0;
+            border-radius: 6px;
+            background: #fff;
+            color: #684b0b;
+            font: inherit;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .stock-missing-lot:disabled { opacity: 0.65; cursor: wait; }
+        .stock-missing-quantity { max-width: 220px; margin-top: 14px; }
+        .stock-missing-quantity .stock-qty-step { flex-basis: 44px; }
+        .stock-age-choice-dialog .stock-missing-error { color: #b42318; }
         .stock-manage-form {
             display: flex;
             flex-direction: column;
@@ -983,7 +999,7 @@
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=missing-items-20261208"></script>
+    <script type="module" src="./catalog-manager.js?v=stock-missing-move-20261212"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
     <script src="./whatsapp-report-settings.js"></script>
     <script>
@@ -1037,7 +1053,9 @@
             function requestStockAction(action, detail = {}) {
                 return new Promise((resolve, reject) => {
                     const timeout = window.setTimeout(() => {
-                        reject(new Error('Stock service did not respond. Refresh the page and try again.'));
+                        reject(new Error(action === 'move-lot-to-missing'
+                            ? 'The stock service did not respond. The move may have completed; check Current Stock and Missing Items before retrying.'
+                            : 'Stock service did not respond. Refresh the page and try again.'));
                     }, 15000);
                     document.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
                         detail: {
@@ -2046,6 +2064,134 @@
                 }
             }
 
+            function moveLotToMissing(item, lot) {
+                const maximum = Number(lot.quantity);
+                if (!Number.isFinite(maximum) || maximum <= 0) {
+                    status.classList.add('error');
+                    status.textContent = 'This stock lot has an invalid quantity. Refresh and try again.';
+                    return;
+                }
+                const dialog = document.createElement('dialog');
+                dialog.className = 'stock-age-choice-dialog';
+                dialog.setAttribute('aria-labelledby', 'stock-missing-title');
+                dialog.setAttribute('aria-describedby', 'stock-missing-description');
+                const title = document.createElement('h2');
+                title.id = 'stock-missing-title';
+                title.textContent = 'Move to Missing Items';
+                const description = document.createElement('p');
+                description.id = 'stock-missing-description';
+                description.textContent = `${item.name}: ${formatQuantity(maximum)} available in this lot. The selected quantity will be removed from current stock and recorded as missing today.`;
+                const controls = document.createElement('div');
+                controls.className = 'stock-quantity-controls stock-missing-quantity';
+                const decrease = document.createElement('button');
+                decrease.type = 'button';
+                decrease.className = 'stock-qty-step';
+                decrease.textContent = '−';
+                decrease.setAttribute('aria-label', 'Decrease missing quantity');
+                const quantity = document.createElement('input');
+                quantity.className = 'stock-quantity-value';
+                quantity.type = 'number';
+                quantity.inputMode = 'decimal';
+                quantity.min = '0.001';
+                quantity.max = String(maximum);
+                quantity.step = '0.001';
+                quantity.required = true;
+                quantity.value = String(maximum);
+                quantity.setAttribute('aria-label', `Quantity of ${item.name} to move`);
+                const increase = document.createElement('button');
+                increase.type = 'button';
+                increase.className = 'stock-qty-step';
+                increase.textContent = '+';
+                increase.setAttribute('aria-label', 'Increase missing quantity');
+                const message = document.createElement('p');
+                message.className = 'stock-missing-error';
+                message.setAttribute('role', 'status');
+                message.setAttribute('aria-live', 'polite');
+                const actions = document.createElement('div');
+                actions.className = 'stock-age-choice-actions';
+                const cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.textContent = 'Cancel';
+                const confirm = document.createElement('button');
+                confirm.type = 'button';
+                confirm.className = 'stock-age-choice-new';
+                confirm.textContent = 'Move to Missing Items';
+                controls.append(decrease, quantity, increase);
+                actions.append(cancel, confirm);
+                dialog.append(title, description, controls, message, actions);
+
+                let saving = false;
+                let needsRefresh = false;
+                function updateControls() {
+                    const value = quantity.valueAsNumber;
+                    decrease.disabled = saving || needsRefresh || (Number.isFinite(value) && value <= 0.001);
+                    increase.disabled = saving || needsRefresh || (Number.isFinite(value) && value >= maximum);
+                    quantity.disabled = saving || needsRefresh;
+                    cancel.disabled = saving;
+                    confirm.disabled = saving || needsRefresh;
+                }
+                function closeDialog() {
+                    if (saving) return;
+                    dialog.close();
+                    dialog.remove();
+                }
+                quantity.addEventListener('input', () => {
+                    if (quantity.valueAsNumber > maximum) quantity.value = String(maximum);
+                    message.textContent = '';
+                    updateControls();
+                });
+                function step(delta) {
+                    const current = quantity.valueAsNumber;
+                    const units = Number.isFinite(current) ? Math.round(current * 1000) : Math.round(maximum * 1000);
+                    const maxUnits = Math.round(maximum * 1000);
+                    quantity.value = String(Math.max(1, Math.min(maxUnits, units + delta * 1000)) / 1000);
+                    message.textContent = '';
+                    updateControls();
+                }
+                decrease.addEventListener('click', () => step(-1));
+                increase.addEventListener('click', () => step(1));
+                cancel.addEventListener('click', closeDialog);
+                dialog.addEventListener('cancel', event => {
+                    event.preventDefault();
+                    closeDialog();
+                });
+                confirm.addEventListener('click', async () => {
+                    const amount = quantity.valueAsNumber;
+                    if (!quantity.checkValidity() || !Number.isFinite(amount) || amount <= 0 || amount > maximum) {
+                        message.textContent = `Enter a quantity from 0.001 to ${formatQuantity(maximum)}.`;
+                        quantity.focus();
+                        return;
+                    }
+                    saving = true;
+                    updateControls();
+                    message.textContent = 'Moving stock…';
+                    try {
+                        await requestStockAction('move-lot-to-missing', { lotId: lot.lot_id, quantity: amount });
+                        saving = false;
+                        closeDialog();
+                        const success = `${formatQuantity(amount)} ${item.name} moved to Missing Items.`;
+                        await loadStock(success);
+                        if (status.classList.contains('error')) {
+                            status.textContent = `${success} Could not refresh Current Stock: ${status.textContent}`;
+                        }
+                    } catch (error) {
+                        const reason = error instanceof Error ? error.message : 'Could not move this stock lot to Missing Items.';
+                        message.textContent = `${reason} Close this dialog and refresh Current Stock before retrying.`;
+                        status.classList.add('error');
+                        status.textContent = message.textContent;
+                        saving = false;
+                        needsRefresh = true;
+                        cancel.textContent = 'Close';
+                        updateControls();
+                    }
+                });
+                document.body.append(dialog);
+                updateControls();
+                dialog.showModal();
+                quantity.focus();
+                quantity.select();
+            }
+
             async function removeLot(item, lot, button) {
                 if (!window.confirm(`Remove this lot of ${formatQuantity(lot.quantity)} from ${item.name} and subtract it from current stock? This cannot be undone.`)) {
                     return;
@@ -2202,6 +2348,13 @@
                                 returnButton.textContent = '↩ Move to Return Items';
                                 returnButton.addEventListener('click', () => moveLotToReturns(item, lot, returnButton));
                                 lotElement.append(returnButton);
+                                const missingButton = document.createElement('button');
+                                missingButton.className = 'stock-missing-lot';
+                                missingButton.type = 'button';
+                                missingButton.textContent = 'Move to Missing Items';
+                                missingButton.setAttribute('aria-label', `Move ${item.name} lot to Missing Items`);
+                                missingButton.addEventListener('click', () => moveLotToMissing(item, lot));
+                                lotElement.append(missingButton);
                             }
                             lotsContainer.append(lotElement);
                         });

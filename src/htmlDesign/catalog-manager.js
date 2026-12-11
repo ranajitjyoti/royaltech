@@ -2715,6 +2715,29 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
             }
         });
 
+        document.addEventListener('cakes-stock:move-lot-to-missing', async event => {
+            const { lotId, quantity, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can move stock to Missing Items.');
+                }
+                if (typeof lotId !== 'string' || !lotId || !Number.isFinite(quantity)
+                    || quantity <= 0 || quantity > 999999999.999
+                    || Math.abs(quantity * 1000 - Math.round(quantity * 1000)) > 1e-5) {
+                    throw new Error('Select a stock lot and a valid quantity.');
+                }
+                const { error } = await supabase.rpc('move_cakes_stock_lot_to_missing', {
+                    p_lot_id: lotId,
+                    p_quantity: quantity
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not move the stock lot to Missing Items.'));
+            }
+        });
+
         document.addEventListener('cakes-stock:clear', async event => {
             const { resolve, reject } = event.detail ?? {};
             if (typeof resolve !== 'function' || typeof reject !== 'function') return;

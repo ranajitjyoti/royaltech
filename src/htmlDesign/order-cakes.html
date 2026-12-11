@@ -30,6 +30,14 @@
             box-shadow: 0 5px 28px #0004; font-size: .8rem; line-height: 1.5;
         }
         .challan-panel[hidden], .challan-launch[hidden] { display: none; }
+        .challan-notice {
+            position: fixed; left: 16px; bottom: max(145px, calc(env(safe-area-inset-bottom) + 137px));
+            z-index: 1900; width: min(390px, calc(100vw - 32px)); padding: 12px 16px;
+            border-radius: 12px; background: #e8f5ee; color: #1a3d2b;
+            box-shadow: 0 3px 14px #0003; font-size: .8rem;
+        }
+        .challan-notice.error { background: #fff1f0; color: #b42318; }
+        .challan-notice[hidden] { display: none; }
         .challan-heading { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; }
         .challan-heading button { border: 0; background: none; font-size: 1.5rem; cursor: pointer; }
         .challan-panel p, .challan-panel label { display: block; margin: 10px 0; }
@@ -1715,7 +1723,8 @@
 
     <button class="scroll-top" id="scrollTop" aria-label="Scroll to top">&#8679;</button>
 
-    <button class="challan-launch" id="challanLaunch" type="button" hidden>📄 Import food stock</button>
+    <button class="challan-launch" id="challanLaunch" type="button" aria-controls="challanPanel" aria-expanded="false" hidden>📄 Import food stock</button>
+    <p class="challan-notice" id="challanNotice" role="status" aria-live="polite" hidden></p>
     <section class="challan-panel" id="challanPanel" aria-label="Import stock from delivery PDF" hidden>
         <div class="challan-heading">
             <strong>Import food stock</strong>
@@ -1747,7 +1756,7 @@
 
     <script type="module" src="./catalog-manager.js?v=challan-catalog-20261211"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
-    <script type="module" src="./challan-import.js?v=challan-name-20261212"></script>
+    <script type="module" src="./challan-import.js?v=challan-panel-20261212"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 

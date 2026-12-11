@@ -1,5 +1,13 @@
 # royaltech
 
+## Move current stock to Missing Items
+
+Run `src/htmlDesign/supabase-cakes-missing-items.sql` in the Supabase SQL Editor
+after `supabase-cakes-current-stock.sql`. In Current Stock, open a product's
+lot and choose **Move to Missing Items**, then confirm the quantity. The move
+atomically reduces that lot and records the missing items; it is not counted as
+a sale. Missing Items records the date of the move.
+
 ## Import food stock from a delivery PDF
 
 Run `src/htmlDesign/supabase-cakes-challan-import.sql` in the Supabase SQL Editor

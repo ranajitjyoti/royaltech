@@ -1,4 +1,4 @@
--- Run this in the Supabase SQL Editor before using the Missing Items page.
+-- Run this in the Supabase SQL Editor after supabase-cakes-current-stock.sql.
 
 create table if not exists public.cakes_missing_item_lots (
     lot_id uuid primary key default gen_random_uuid(),
@@ -59,5 +59,82 @@ create policy "Admins can update missing item lots"
     to authenticated
     using (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'))
     with check (lower(auth.jwt() ->> 'email') in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com'));
+
+create or replace function public.move_cakes_stock_lot_to_missing(p_lot_id uuid, p_quantity numeric)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    stock_key text;
+    stock_row public.cakes_current_stock%rowtype;
+    lot_quantity numeric;
+    total_lot_quantity numeric;
+begin
+    if p_lot_id is null or p_quantity is null
+        or p_quantity::text in ('NaN', 'Infinity', '-Infinity')
+        or p_quantity <= 0 or p_quantity > 999999999.999
+        or p_quantity <> round(p_quantity, 3)
+    then
+        raise exception 'Choose a valid quantity greater than zero, with at most three decimal places.';
+    end if;
+
+    select product_key into stock_key
+    from public.cakes_current_stock_lots
+    where lot_id = p_lot_id;
+    if not found then
+        raise exception 'This stock lot no longer exists. Refresh and try again.';
+    end if;
+
+    select * into stock_row
+    from public.cakes_current_stock
+    where product_key = stock_key
+    for update;
+    if not found then
+        raise exception 'The product for this stock lot no longer exists.';
+    end if;
+
+    select quantity into lot_quantity
+    from public.cakes_current_stock_lots
+    where lot_id = p_lot_id and product_key = stock_key
+    for update;
+    if not found then
+        raise exception 'This stock lot no longer exists. Refresh and try again.';
+    end if;
+    if p_quantity > lot_quantity then
+        raise exception 'The selected quantity exceeds this lot. Refresh and try again.';
+    end if;
+
+    select coalesce(sum(quantity), 0) into total_lot_quantity
+    from public.cakes_current_stock_lots
+    where product_key = stock_key;
+    if total_lot_quantity <> stock_row.quantity then
+        raise exception 'Stock age history does not match the current quantity. Refresh and try again.';
+    end if;
+
+    insert into public.cakes_missing_item_lots
+        (product_key, name, image_url, quantity, price, lot_type)
+    values
+        (stock_key, stock_row.name, coalesce(stock_row.image_url, ''),
+         p_quantity, coalesce(stock_row.price, 0), 'missing');
+
+    if p_quantity = lot_quantity then
+        delete from public.cakes_current_stock_lots where lot_id = p_lot_id;
+    else
+        update public.cakes_current_stock_lots
+        set quantity = lot_quantity - p_quantity
+        where lot_id = p_lot_id;
+    end if;
+
+    perform set_config('app.stock_reason', 'removed', true);
+    update public.cakes_current_stock
+    set quantity = stock_row.quantity - p_quantity
+    where product_key = stock_key;
+end;
+$$;
+
+revoke all on function public.move_cakes_stock_lot_to_missing(uuid, numeric) from public, anon;
+grant execute on function public.move_cakes_stock_lot_to_missing(uuid, numeric) to authenticated;
 
 notify pgrst, 'reload schema';
