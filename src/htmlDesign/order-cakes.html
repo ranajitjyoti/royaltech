@@ -50,6 +50,7 @@
         .challan-review-row { padding: 10px 0; border-bottom: 1px solid #dcebe1; }
         .challan-review-row [hidden] { display: none; }
         .challan-review-row .di-name { white-space: normal; overflow-wrap: anywhere; }
+        .challan-review-row .challan-item-warning { margin: 4px 0; color: #a64b00; font-size: 0.72rem; }
         .challan-product-match { max-width: 100%; margin-top: 6px; padding: 6px; font: inherit; }
         .challan-quantity { flex-shrink: 0; }
         .challan-quantity input { width: 56px; height: 26px; border: 0; background: transparent; color: white; text-align: center; font: inherit; font-weight: 700; }
@@ -1720,7 +1721,7 @@
             <strong>Import food stock</strong>
             <button type="button" id="challanClose" aria-label="Close">×</button>
         </div>
-        <p>Upload a supported Sales Order or Delivery Challan PDF. Reading happens on this device; packaging and non-food products are skipped. Review all items before adding stock. For PDFs without an order number, only identical files are detected as duplicates.</p>
+        <p>Upload a supported Sales Order or Delivery Challan PDF. Reading happens on this device. Choose only food items, skip packaging, and check names, units and quantities against the PDF before adding stock. For PDFs without an order number, only identical files are detected as duplicates.</p>
         <label for="challanFile">Delivery challan PDF</label>
         <input id="challanFile" type="file" accept=".pdf,application/pdf">
         <button type="button" id="challanImport">Upload and review food stock</button>
@@ -1746,7 +1747,7 @@
 
     <script type="module" src="./catalog-manager.js?v=challan-catalog-20261211"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
-    <script type="module" src="./challan-import.js?v=challan-quantity-20261211"></script>
+    <script type="module" src="./challan-import.js?v=challan-name-20261212"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 

@@ -1,4 +1,4 @@
-import { normalize } from './challan-selection.mjs?v=challan-quantity-20261211';
+import { normalize } from './challan-selection.mjs?v=challan-name-20261212';
 
 function groupLines(items) {
     const lines = [];

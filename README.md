@@ -14,10 +14,12 @@ The importer supports the supplied scanned Sales Order layout and the supplied
 text-based Delivery Challan layout. Other layouts may not be recognized. PDF
 text extraction and OCR run on the device; the PDF itself is not uploaded. The browser needs internet
 access to download the PDF/OCR libraries and language data and to save stock.
-Only matched food lines are added. For the text-based Delivery Challan, choose a
-catalog food product or skip each unmatched line during review. Items in the
-catalog's Non-Food Items and Packaging section (including ketchup and spoons)
-and unclear lines are skipped; add skipped food manually.
+Only matched food lines are added. Choose a catalog food product or skip each
+unmatched line during review. Check names, units and quantities against the PDF;
+if a quantity cannot be read reliably, enter it or skip that line. Skip any
+unclear unit unless the PDF lists pieces. Items in the catalog's
+Non-Food Items and Packaging section (including ketchup and spoons) are skipped.
+Check the original PDF for any rows OCR may have missed.
 
 Re-run the SQL file after upgrading to support challans without order numbers.
 Imports are atomic and duplicate-checked by PDF hash and, when present, order

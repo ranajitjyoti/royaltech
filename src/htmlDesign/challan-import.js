@@ -1,7 +1,7 @@
 import { MATCH_ALIASES } from './catalog-additions.js?v=challan-import-20261211';
-import { normalize, selectChallanItems } from './challan-selection.mjs?v=challan-quantity-20261211';
-import { findChallanHeader } from './challan-header.mjs?v=challan-quantity-20261211';
-import { parseDigitalChallan } from './challan-digital.mjs?v=challan-quantity-20261211';
+import { normalize, selectChallanItems } from './challan-selection.mjs?v=challan-name-20261212';
+import { findChallanHeader, findChallanRows } from './challan-header.mjs?v=challan-name-20261212';
+import { parseDigitalChallan } from './challan-digital.mjs?v=challan-name-20261212';
 
 const launch = document.getElementById('challanLaunch');
 const panel = document.getElementById('challanPanel');
@@ -100,7 +100,7 @@ function showReview(result, documentHash, catalog) {
     reviewItems.replaceChildren(...result.items.map((item, index) => {
         const row = document.createElement('li');
         row.className = 'drawer-item challan-review-row';
-        const label = item.name ?? item.sourceName;
+        const label = item.sourceName ?? item.name;
         const image = document.createElement('img');
         image.alt = '';
         image.className = 'challan-review-image';
@@ -121,7 +121,13 @@ function showReview(result, documentHash, catalog) {
         name.className = 'di-name';
         name.textContent = item.sourceName ?? item.name;
         info.append(name);
-        if (item.requiresMatch) {
+        if (item.quantityWarning) {
+            const warning = document.createElement('p');
+            warning.className = 'challan-item-warning';
+            warning.textContent = item.quantityWarning;
+            info.append(warning);
+        }
+        if (item.requiresMatch || item.quantityWarning) {
             const select = document.createElement('select');
             select.className = 'challan-product-match';
             select.dataset.index = String(index);
@@ -131,6 +137,7 @@ function showReview(result, documentHash, catalog) {
             for (const product of [...products.values()].sort((a, b) => a.name.localeCompare(b.name))) {
                 select.add(new Option(`${product.name} — ${product.category}`, product.productKey));
             }
+            if (!item.requiresMatch) select.value = item.productKey;
             select.addEventListener('change', () => setImage(products.get(select.value)?.imageUrl));
             info.append(select);
         }
@@ -146,7 +153,8 @@ function showReview(result, documentHash, catalog) {
         quantity.min = '1';
         quantity.max = '100000';
         quantity.step = '1';
-        quantity.value = String(item.quantity);
+        quantity.value = item.quantity == null ? '' : String(item.quantity);
+        quantity.required = true;
         quantity.dataset.index = String(index);
         quantity.setAttribute('aria-label', `Quantity for ${label}`);
         const increase = document.createElement('button');
@@ -227,7 +235,7 @@ confirmReview.addEventListener('click', async () => {
             reviewStatus.classList.add('error');
             return;
         }
-        const { nonFood, sourceName, requiresMatch, ...stockItem } = product;
+        const { nonFood, sourceName, requiresMatch, quantityWarning, ...stockItem } = product;
         items.push({ ...stockItem, quantity: Number(quantities[index].value) });
     }
     if (!items.length) {
@@ -327,26 +335,6 @@ function catalogIndex() {
     return byName;
 }
 
-function inBand(word, top, bottom, left, right) {
-    const x = (word.bbox.x0 + word.bbox.x1) / 2;
-    const y = (word.bbox.y0 + word.bbox.y1) / 2;
-    return x >= left && x < right && y >= top && y < bottom;
-}
-
-function sortedText(words) {
-    const lines = [];
-    for (const word of [...words].sort((a, b) => a.bbox.y0 - b.bbox.y0)) {
-        let line = lines.find(candidate => Math.abs(candidate.y - word.bbox.y0) < 10);
-        if (!line) {
-            line = { y: word.bbox.y0, words: [] };
-            lines.push(line);
-        }
-        line.words.push(word);
-    }
-    return lines.flatMap(line => line.words.sort((a, b) => a.bbox.x0 - b.bbox.x0))
-        .map(word => word.text).join(' ');
-}
-
 function parseDocumentIdentity(text) {
     const orders = [...new Set(text.match(/\bSAL-ORD-\d{4}-\d+\b/g) ?? [])];
     const dates = [...text.matchAll(/Delivery\s+Date\s+(\d{2})-(\d{2})-(\d{4})/gi)]
@@ -361,35 +349,6 @@ function parseDocumentIdentity(text) {
         throw new Error('The delivery date could not be verified. No stock was changed.');
     }
     return { orderNumber: orders[0], deliveryDate: date };
-}
-
-function tableRows(words, pageNumber, pageWidth, pageHeight, headings) {
-    const { quantity: header, item, code, rate, amount, no } = headings;
-    const headerY = header.bbox.y0;
-    const subtotal = words.find(word => word.bbox.y0 > headerY && /^sub$/i.test(word.text));
-    const bottom = subtotal ? subtotal.bbox.y0 - 4 : pageHeight - 55;
-    const numberLeft = Math.max(0, no ? no.bbox.x0 - 18 : item.bbox.x0 - 75);
-    const nextColumn = rate ?? amount;
-    const quantityEnd = nextColumn ? nextColumn.bbox.x0 - 30 : pageWidth;
-    const anchors = words.filter(word => word.bbox.y0 > headerY + 25 && word.bbox.y0 < bottom
-        && /^(pcs|packet)$/i.test(word.text)
-        && word.bbox.x0 >= header.bbox.x0 - 12 && word.bbox.x0 < quantityEnd)
-        .sort((a, b) => a.bbox.y0 - b.bbox.y0);
-    if (!anchors.length) throw new Error(`Could not identify table rows on page ${pageNumber}. No stock was changed.`);
-    return anchors.map((anchor, index) => {
-        const top = anchor.bbox.y0 - 10;
-        const end = index + 1 < anchors.length ? anchors[index + 1].bbox.y0 - 10 : bottom;
-        const row = words.filter(word => inBand(word, top, end, item.bbox.x0 - 4, pageWidth));
-        const unit = anchor;
-        const quantities = unit ? row.filter(word => word.bbox.x0 >= unit.bbox.x1
-            && word.bbox.x1 < quantityEnd && Math.abs(word.bbox.y0 - unit.bbox.y0) < 18) : [];
-        return {
-            pageNumber, anchor, numberLeft, top, bottom: end, unit,
-            item: sortedText(row.filter(word => word.bbox.x0 < code.bbox.x0 - 4)),
-            code: sortedText(row.filter(word => word.bbox.x0 >= code.bbox.x0 - 4 && word.bbox.x1 < header.bbox.x0 - 5)),
-            quantityWord: quantities.length === 1 ? quantities[0] : null
-        };
-    });
 }
 
 async function readDigits(worker, canvas, x, y, width, height) {
@@ -449,15 +408,13 @@ async function readChallan(buffer, catalog) {
                 /^(pcs|packet|quantity|rate|amount)$/i.test(word.text)))) {
                 throw new Error(`Could not verify the table columns on page ${pageNumber}. Use a clearer PDF in the supported Sales Order layout. No stock was changed.`);
             }
-            const rows = headings ? tableRows(words, pageNumber, canvas.width, canvas.height, headings) : [];
+            const rows = headings ? findChallanRows(words, pageNumber, canvas.width, canvas.height, headings) : [];
             await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
             for (const row of rows) {
-                row.numberCheck = await readDigits(worker, canvas, row.numberLeft,
-                    Math.max(0, row.anchor.bbox.y0 - 8), 54, 30);
-                if (row.quantityWord) {
-                    row.quantityCheck = await readDigits(worker, canvas, Math.max(0, row.quantityWord.bbox.x0 - 5),
-                        Math.max(0, row.quantityWord.bbox.y0 - 8), row.quantityWord.bbox.x1 - row.quantityWord.bbox.x0 + 10, 30);
-                }
+                const left = row.quantityWord ? Math.max(0, row.quantityWord.bbox.x0 - 5) : row.anchor.bbox.x1;
+                const right = row.quantityWord ? Math.min(canvas.width, row.quantityWord.bbox.x1 + 5) : row.quantityEnd;
+                if (right > left) row.quantityCheck = await readDigits(worker, canvas, left,
+                    Math.max(0, row.anchor.bbox.y0 - 8), right - left, 30);
             }
             await worker.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: '3' });
             pages.push(...rows);

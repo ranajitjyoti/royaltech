@@ -1,7 +1,7 @@
 import { test } from 'node:test';
-import { deepStrictEqual, match, throws } from 'node:assert/strict';
+import { deepStrictEqual, equal, match, throws } from 'node:assert/strict';
 import { selectChallanItems } from './challan-selection.mjs';
-import { findChallanHeader } from './challan-header.mjs';
+import { findChallanHeader, findChallanRows } from './challan-header.mjs';
 
 const food = { productKey: 'food', name: 'Cake', nonFood: false };
 const packaging = { productKey: 'packaging', name: 'Spoon', nonFood: true };
@@ -17,27 +17,43 @@ const row = (number, name, changes = {}) => ({
 
 test('imports verified food and skips non-food items', () => {
     const result = selectChallanItems([row(1, 'Cake'), row(2, 'Spoon')], catalog);
-    deepStrictEqual(result.items, [{ productKey: 'food', name: 'Cake', quantity: 2 }]);
+    deepStrictEqual(result.items, [{ productKey: 'food', name: 'Cake', sourceName: 'Cake', quantity: 2, quantityWarning: '' }]);
     match(result.skipped[0], /non-food\/packaging/);
 });
 
-test('rejects uncertain quantities, conflicting codes and packet units', () => {
+test('uses item names rather than codes or row numbers', () => {
     const result = selectChallanItems([
-        row(1, 'Cake'),
-        row(2, 'Cake', { quantityCheck: '3' }),
-        row(3, 'Cake', { code: 'Spoon' }),
-        row(4, 'Cake', { unit: { text: 'PACKET' } })
+        row(1, 'Cake', { code: 'Spoon', numberCheck: '' }),
+        row(3, 'Unknown food', { code: '' }),
+        row(4, 'Cake', { unit: { text: 'PACKET' } }),
+        row(5, 'Spoon', { code: 'Cake' })
     ], catalog);
-    deepStrictEqual(result.items.map(item => item.quantity), [2]);
-    deepStrictEqual(result.skipped.length, 3);
+    equal(result.items[0].productKey, 'food');
+    deepStrictEqual(result.items[1], { sourceName: 'Unknown food', quantity: 2, quantityWarning: '', requiresMatch: true });
+    equal(result.skipped.length, 2);
 });
 
-test('does not import when a table has missing rows or no verified food', () => {
-    throws(() => selectChallanItems([row(2, 'Cake')], catalog), /missing or unreadable/);
-    throws(() => selectChallanItems([row(1, 'Spoon')], catalog), /No food items could be verified/);
+test('offers uncertain quantities for review instead of skipping the food', () => {
+    const result = selectChallanItems([
+        row(1, 'Cake', { quantityCheck: '3' }),
+        row(2, 'Cake', { quantityWord: null, quantityCheck: '12' }),
+        row(3, 'Cake', { quantityWord: { text: '7', confidence: 40 }, quantityCheck: '7' }),
+        row(4, 'Cake', { quantityWord: null, quantityCheck: '' }),
+        row(5, 'Unknown food', { quantityWord: null, quantityCheck: '' }),
+        row(6, 'Cake', { unit: null })
+    ], catalog);
+    deepStrictEqual(result.items.map(item => item.quantity), [null, 12, 7, null, null, 2]);
+    result.items.slice(0, 5).forEach(item => match(item.quantityWarning, /quantity/i));
+    match(result.items[5].quantityWarning, /pieces or skip/);
+    equal(result.items[4].requiresMatch, true);
 });
 
-test('requires ordered item, code and quantity headings but not price columns', () => {
+test('does not import when there are no food rows to review', () => {
+    throws(() => selectChallanItems([], catalog), /challan rows/);
+    throws(() => selectChallanItems([row(1, 'Spoon')], catalog), /No food items could be reviewed/);
+});
+
+test('requires ordered item and quantity headings but not code or price columns', () => {
     const word = (text, x) => ({ text, bbox: { x0: x, y0: 100 } });
     const headings = [
         word('No.', 10), word('Item', 40), word('Code', 100),
@@ -45,7 +61,21 @@ test('requires ordered item, code and quantity headings but not price columns', 
     ];
     deepStrictEqual(findChallanHeader(headings)?.item.text, 'Item');
     deepStrictEqual(findChallanHeader(headings.filter(w => !['Rate', 'Amount'].includes(w.text)))?.item.text, 'Item');
-    deepStrictEqual(findChallanHeader(headings.filter(w => w.text !== 'Code')), null);
+    equal(findChallanHeader(headings.filter(w => w.text !== 'Code'))?.item.text, 'Item');
     deepStrictEqual(findChallanHeader(headings.map(w => w.text === 'Code' ? word('Code', 300) : w)), null);
     deepStrictEqual(findChallanHeader([...headings, word('Item', 50)]), null);
+});
+
+test('finds rows with a quantity even when the unit or code heading is unreadable', () => {
+    const word = (text, x, y, width = 25) => ({ text, confidence: 90, bbox: { x0: x, x1: x + width, y0: y, y1: y + 12 } });
+    const headings = [word('Item', 40, 100), word('Quantity', 260, 100), word('Rate', 400, 100)];
+    const words = [
+        ...headings, word('Cake', 40, 200), word('PCS', 260, 200), word('2', 310, 200, 10),
+        word('Cookie', 40, 250), word('3', 310, 250, 10),
+        word('Spoon', 40, 300), word('PACKET', 260, 300, 45), word('4', 310, 300, 10)
+    ];
+    const rows = findChallanRows(words, 1, 500, 700, findChallanHeader(words));
+    deepStrictEqual(rows.map(row => [row.item, row.unit?.text ?? null, row.quantityWord?.text]), [
+        ['Cake', 'PCS', '2'], ['Cookie', null, '3'], ['Spoon', 'PACKET', '4']
+    ]);
 });
