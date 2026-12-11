@@ -38,6 +38,26 @@
         #challanImport:disabled { opacity: .6; cursor: wait; }
         #challanDetails { padding-left: 20px; overflow-wrap: anywhere; }
         #challanStatus.error { color: #b42318; }
+        .challan-review {
+            margin: auto; width: min(520px, calc(100vw - 32px)); max-height: 85vh;
+            border: 0; border-radius: 16px; padding: 20px; color: #1a3d2b;
+            box-shadow: 0 8px 30px #0004; font: inherit; font-size: .85rem;
+        }
+        .challan-review::backdrop { background: #0009; }
+        .challan-review h2 { font-size: 1.1rem; }
+        .challan-review p { margin: 10px 0; }
+        .challan-review-list { list-style: none; margin: 12px 0; }
+        .challan-review-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #dcebe1; }
+        .challan-review-row > span { overflow-wrap: anywhere; }
+        .challan-quantity { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
+        .challan-quantity button { width: 32px; height: 36px; border: 1px solid #b8d5c1; border-radius: 6px; background: #f0f7f3; font: inherit; font-weight: 700; cursor: pointer; }
+        .challan-quantity input { width: 70px; min-height: 36px; border: 1px solid #b8d5c1; border-radius: 6px; text-align: center; font: inherit; }
+        .challan-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .challan-review-actions button { padding: 10px 14px; border: 1px solid #216b42; border-radius: 8px; background: white; color: #216b42; font: inherit; font-weight: 700; cursor: pointer; }
+        .challan-review-actions .challan-confirm { background: #216b42; color: white; }
+        .challan-review button:disabled, .challan-review input:disabled { opacity: .6; cursor: wait; }
+        #challanReviewStatus.error { color: #b42318; }
+        #challanReviewSkipped { padding-left: 20px; overflow-wrap: anywhere; }
         .current-stock-button { display: none !important; }
         .current-stock-button {
             position: fixed;
@@ -1702,14 +1722,30 @@
         <p>Upload a PDF in the supplied Sales Order layout. Reading happens on this device; packaging and non-food products are skipped. Unclear or unmatched lines are not added, and must be added manually. Each order can be imported only once.</p>
         <label for="challanFile">Delivery challan PDF</label>
         <input id="challanFile" type="file" accept=".pdf,application/pdf">
-        <button type="button" id="challanImport">Upload and add food stock</button>
+        <button type="button" id="challanImport">Upload and review food stock</button>
         <p id="challanStatus" role="status" aria-live="polite"></p>
         <ul id="challanDetails"></ul>
     </section>
 
+    <dialog class="challan-review" id="challanReview" aria-labelledby="challanReviewTitle">
+        <h2 id="challanReviewTitle">Review food stock</h2>
+        <p id="challanReviewInfo"></p>
+        <p>Check the quantities before adding stock. Changes apply only after confirmation.</p>
+        <ul class="challan-review-list" id="challanReviewItems"></ul>
+        <details id="challanSkippedSection" hidden>
+            <summary>Skipped items</summary>
+            <ul id="challanReviewSkipped"></ul>
+        </details>
+        <p id="challanReviewStatus" role="status" aria-live="polite"></p>
+        <div class="challan-review-actions">
+            <button type="button" id="challanCancel">Cancel</button>
+            <button type="button" class="challan-confirm" id="challanConfirm">Confirm and add stock</button>
+        </div>
+    </dialog>
+
     <script type="module" src="./catalog-manager.js?v=challan-catalog-20261211"></script>
     <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
-    <script type="module" src="./challan-import.js?v=challan-header-20261211"></script>
+    <script type="module" src="./challan-import.js?v=challan-review-20261211"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 

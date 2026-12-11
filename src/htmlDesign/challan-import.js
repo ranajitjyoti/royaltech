@@ -9,12 +9,21 @@ const input = document.getElementById('challanFile');
 const button = document.getElementById('challanImport');
 const status = document.getElementById('challanStatus');
 const details = document.getElementById('challanDetails');
+const review = document.getElementById('challanReview');
+const reviewInfo = document.getElementById('challanReviewInfo');
+const reviewItems = document.getElementById('challanReviewItems');
+const skippedSection = document.getElementById('challanSkippedSection');
+const reviewSkipped = document.getElementById('challanReviewSkipped');
+const reviewStatus = document.getElementById('challanReviewStatus');
+const cancelReview = document.getElementById('challanCancel');
+const confirmReview = document.getElementById('challanConfirm');
 const PDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
 const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const OCR_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
 let busy = false;
 let accessRequest = 0;
+let pendingImport = null;
 
 function requestStock(action, data = {}, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
@@ -39,7 +48,14 @@ async function updateAccess() {
         const allowed = await requestStock('access');
         if (request !== accessRequest) return;
         launch.hidden = !allowed;
-        if (!allowed) panel.hidden = true;
+        if (!allowed) {
+            panel.hidden = true;
+            if (review.open && !busy) {
+                review.close();
+                pendingImport = null;
+                input.value = '';
+            }
+        }
     } catch (error) {
         if (request !== accessRequest) return;
         launch.hidden = true;
@@ -66,6 +82,115 @@ function showDetails(lines) {
         return li;
     }));
 }
+
+function showReview(result, documentHash) {
+    pendingImport = { ...result, documentHash };
+    reviewInfo.textContent = `${result.orderNumber} · Delivery date: ${result.deliveryDate}`;
+    reviewStatus.textContent = '';
+    reviewStatus.classList.remove('error');
+    reviewItems.replaceChildren(...result.items.map((item, index) => {
+        const row = document.createElement('li');
+        row.className = 'challan-review-row';
+        const name = document.createElement('span');
+        name.textContent = item.name;
+        const controls = document.createElement('div');
+        controls.className = 'challan-quantity';
+        const decrease = document.createElement('button');
+        decrease.type = 'button';
+        decrease.textContent = '−';
+        decrease.setAttribute('aria-label', `Decrease quantity for ${item.name}`);
+        const quantity = document.createElement('input');
+        quantity.type = 'number';
+        quantity.inputMode = 'numeric';
+        quantity.min = '1';
+        quantity.max = '100000';
+        quantity.step = '1';
+        quantity.value = String(item.quantity);
+        quantity.dataset.index = String(index);
+        quantity.setAttribute('aria-label', `Quantity for ${item.name}`);
+        const increase = document.createElement('button');
+        increase.type = 'button';
+        increase.textContent = '+';
+        increase.setAttribute('aria-label', `Increase quantity for ${item.name}`);
+        decrease.addEventListener('click', () => {
+            if (quantity.checkValidity() && Number(quantity.value) > 1) quantity.stepDown();
+        });
+        increase.addEventListener('click', () => {
+            if (quantity.checkValidity() && Number(quantity.value) < 100000) quantity.stepUp();
+        });
+        controls.append(decrease, quantity, increase);
+        row.append(name, controls);
+        return row;
+    }));
+    reviewSkipped.replaceChildren(...result.skipped.map(line => {
+        const li = document.createElement('li');
+        li.textContent = line;
+        return li;
+    }));
+    skippedSection.hidden = result.skipped.length === 0;
+    skippedSection.open = false;
+    review.showModal();
+}
+
+function cancelPendingImport() {
+    if (busy) return;
+    const saveAttempted = pendingImport?.saveAttempted;
+    pendingImport = null;
+    input.value = '';
+    review.close();
+    setStatus(saveAttempted
+        ? 'Review closed. Check Current Stock before retrying the import.'
+        : 'Import cancelled. No stock was added.');
+}
+
+cancelReview.addEventListener('click', cancelPendingImport);
+review.addEventListener('cancel', event => {
+    event.preventDefault();
+    cancelPendingImport();
+});
+
+confirmReview.addEventListener('click', async () => {
+    if (busy || !pendingImport) return;
+    const quantities = [...reviewItems.querySelectorAll('input')];
+    const invalid = quantities.find(quantity => !quantity.checkValidity()
+        || !/^[1-9]\d*$/.test(quantity.value));
+    if (invalid) {
+        reviewStatus.textContent = 'Enter a whole quantity from 1 to 100,000 for each item.';
+        reviewStatus.classList.add('error');
+        invalid.focus();
+        return;
+    }
+    const currentImport = pendingImport;
+    const items = currentImport.items.map((item, index) => ({
+        ...item, quantity: Number(quantities[index].value)
+    }));
+    busy = true;
+    review.querySelectorAll('button, input').forEach(control => { control.disabled = true; });
+    reviewStatus.textContent = 'Adding food stock…';
+    reviewStatus.classList.remove('error');
+    try {
+        if (!await requestStock('access')) throw new Error('Sign in as an authorized stock admin first.');
+        currentImport.saveAttempted = true;
+        await requestStock('import-challan', {
+            documentHash: currentImport.documentHash,
+            orderNumber: currentImport.orderNumber,
+            deliveryDate: currentImport.deliveryDate,
+            items
+        }, 60000);
+        pendingImport = null;
+        input.value = '';
+        review.close();
+        setStatus(`Added ${items.length} food lines dated ${currentImport.deliveryDate}. ${currentImport.skipped.length} lines were skipped; add missing food manually. This challan cannot be imported again.`);
+        document.dispatchEvent(new CustomEvent('cakes-stock:auth-changed'));
+    } catch (error) {
+        console.error('Challan import failed:', error);
+        reviewStatus.textContent = error instanceof Error ? error.message : 'Could not import this PDF. No confirmed changes.';
+        reviewStatus.classList.add('error');
+    } finally {
+        busy = false;
+        review.querySelectorAll('button, input').forEach(control => { control.disabled = false; });
+    }
+});
 
 function loadScript(url) {
     return new Promise((resolve, reject) => {
@@ -316,13 +441,8 @@ button.addEventListener('click', async () => {
         const catalog = catalogIndex();
         const result = await readChallan(buffer, catalog);
         showDetails(result.skipped);
-        setStatus(`Adding ${result.items.length} verified food lines to Current Stock…`);
-        await requestStock('import-challan', {
-            documentHash, orderNumber: result.orderNumber, deliveryDate: result.deliveryDate, items: result.items
-        }, 60000);
-        setStatus(`Added ${result.items.length} food lines dated ${result.deliveryDate}. ${result.skipped.length} lines were skipped; add missing food manually. This challan cannot be imported again.`);
-        input.value = '';
-        document.dispatchEvent(new CustomEvent('cakes-stock:auth-changed'));
+        setStatus('Review the detected food items before adding stock.');
+        showReview(result, documentHash);
     } catch (error) {
         console.error('Challan import failed:', error);
         setStatus(error instanceof Error ? error.message : 'Could not import this PDF. No confirmed changes.', true);
