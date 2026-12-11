@@ -718,6 +718,9 @@ async function applyCustomerCatalog() {
             const stockAvailable = !controlsShopAvailability
                 || hasCurrentCakeStock(stockAvailability, product.name, key);
             card.dataset.catalogProductKey = key;
+            if (pageId === 'order-cakes') {
+                card.dataset.stockProductKey = `order-cakes:${encodeURIComponent(normalizeName(product.name))}`;
+            }
             card.dataset.catalogAvailable = 'true';
             card.dataset.stockAvailable = String(stockAvailable);
             if (!stockAvailable) card.style.setProperty('display', 'none', 'important');
