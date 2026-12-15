@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Shop Operations Materials | Darun Delights</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f0f7f3; color: #1a3d2b; font-family: Poppins, sans-serif; }
+        header { padding: 62px 20px 48px; text-align: center; color: white; background: linear-gradient(135deg, #1a3d2b, #2e8b57); }
+        h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 5vw, 2.7rem); }
+        header p { margin: 0; }
+        main { max-width: 1150px; margin: auto; padding: 24px 18px 100px; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        input { flex: 1 1 260px; min-width: 0; border: 1px solid #c8e6d4; border-radius: 12px; padding: 13px 15px; font: inherit; }
+        button, .order-link { font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 10px; padding: 10px 15px; }
+        button { color: #1a3d2b; background: #e0eee6; }
+        button[aria-pressed="true"], .order-link { background: #1a3d2b; color: white; }
+        button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #f4a261; outline-offset: 3px; }
+        .order-link { display: inline-block; margin-top: 20px; text-decoration: none; }
+        .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+        .status { min-height: 1.5em; color: #52705c; }
+        .status.error { color: #b42318; }
+        h2 { margin: 30px 0 14px; font-size: 1.15rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+        .card { overflow: hidden; border-radius: 15px; background: white; box-shadow: 0 4px 16px #173a2914; }
+        .card img, .placeholder { display: block; width: 100%; height: 150px; object-fit: cover; background: #e0eee6; }
+        .placeholder { display: grid; place-items: center; font-size: 2rem; }
+        .info { padding: 14px; }
+        .info h3 { margin: 0 0 9px; font-size: 0.95rem; }
+        .badge { display: inline-block; border-radius: 20px; padding: 4px 9px; background: #e4f5ea; color: #176637; font-size: 0.76rem; font-weight: 600; }
+        .badge.out { background: #fff0ef; color: #b42318; }
+        .detail { color: #668271; font-size: 0.76rem; margin: 8px 0 0; }
+        .stock-editor { display: grid; gap: 8px; margin-top: 12px; }
+        .stock-editor input, .cart-row input { width: 100%; padding: 8px; }
+        .stock-editor label, .cart-row label { font-size: 0.75rem; font-weight: 600; }
+        .stock-editor button { width: 100%; }
+        .card-cart { margin-top: 12px; }
+        .add-cart { width: 100%; padding: 9px 0; background: #2e8b57; color: white; font-size: 0.85rem; border-radius: 8px; }
+        .add-cart:hover { background: #1e6b40; }
+        .quantity-controls { display: flex; align-items: center; justify-content: space-between; background: #2e8b57; border-radius: 8px; overflow: hidden; }
+        .quantity-controls button { flex: 0 0 38px; height: 38px; padding: 0; border-radius: 0; background: transparent; color: white; font-size: 1.2rem; }
+        .quantity-controls button:hover { background: #ffffff2e; }
+        .quantity-controls input { flex: 1 1 0; width: 100%; min-width: 0; padding: 4px; border: 0; border-radius: 4px; background: #ffffff29; color: white; text-align: center; font-weight: 700; }
+        .quantity-controls input::-webkit-inner-spin-button, .quantity-controls input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+        .quantity-controls input { -moz-appearance: textfield; }
+        .floating-cart { position: fixed; z-index: 1000; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); background: #1a3d2b; color: white; border-radius: 30px; padding: 13px 20px; box-shadow: 0 5px 18px #102b1e66; }
+        .floating-cart:hover { background: #2e8b57; }
+        .more-options { margin-top: 10px; font-size: 0.85rem; }
+        .more-options summary { cursor: pointer; font-weight: 600; }
+        button:disabled { opacity: .6; cursor: not-allowed; }
+        .admin-hint { color: #52705c; font-size: 0.85rem; }
+        dialog { width: min(520px, calc(100% - 32px)); max-height: 85vh; border: 0; border-radius: 16px; padding: 22px; color: #1a3d2b; }
+        dialog::backdrop { background: #102b1eb3; }
+        dialog h2 { margin: 0; }
+        .cart-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .cart-row { display: grid; grid-template-columns: minmax(0, 1fr) 105px auto; align-items: end; gap: 10px; padding: 14px 0; border-bottom: 1px solid #e0eee6; }
+        .cart-row strong { overflow-wrap: anywhere; }
+        .cart-row label { display: grid; gap: 4px; }
+        .cart-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+        .cart-actions button:first-child { background: #1a3d2b; color: white; }
+        .cart-help { color: #52705c; font-size: 0.78rem; }
+        [hidden] { display: none !important; }
+        @media (max-width: 480px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .card img, .placeholder { height: 120px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Shop Operations Materials</h1>
+        <p>Current packaging and disposable stock</p>
+        <a class="order-link" href="./order-cakes.html?view=materials">Open materials catalog</a>
+    </header>
+    <main>
+        <div class="toolbar">
+            <input id="search" type="search" aria-label="Search materials" placeholder="Search materials...">
+            <button id="refresh" type="button">Refresh stock</button>
+        </div>
+        <p class="admin-hint" id="adminHint">Sign in as an admin from the profile menu to add or update stock.</p>
+        <div class="filters" role="group" aria-label="Filter materials by stock">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="in" aria-pressed="false">In stock</button>
+            <button type="button" data-filter="out" aria-pressed="false">Out of stock</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite">Loading materials stock...</p>
+        <p id="operationStatus" class="status" role="status" aria-live="polite"></p>
+        <div id="results"></div>
+    </main>
+    <button id="openCart" class="floating-cart" type="button">🛒 Cart (0)</button>
+    <dialog id="cartDialog" aria-labelledby="cartTitle">
+        <div class="cart-header">
+            <h2 id="cartTitle">Materials cart</h2>
+            <button type="button" id="closeCart" aria-label="Close cart">Close</button>
+        </div>
+        <p class="cart-help">Enter quantities to send the list on WhatsApp. Admins can add stock or replace current counts, including setting a count to zero; reductions use the oldest stock first. Use Remove to take an item out of the cart.</p>
+        <div id="cartItems"></div>
+        <div class="cart-actions">
+            <button type="button" id="sendWhatsApp">Send items to WhatsApp</button>
+            <button type="button" id="addStock" hidden>Add new stock</button>
+            <button type="button" id="setStock" hidden>Update current count</button>
+        </div>
+        <p id="cartStatus" class="status" role="status" aria-live="polite"></p>
+    </dialog>
+    <script type="module" src="./materials-stock.js?v=materials-cart-controls-20261215"></script>
+    <script type="module" src="./profile-menu.js?v=materials-stock-20261215"></script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=challan-import-20261211';
+import { getProductRecords, normalizeName } from './catalog-records.mjs';
+import { foodStockView } from './materials-stock.mjs?v=stock-cart-20261215';
 
 const SUPABASE_URL = 'https://flsfsjtyfrpdbhyauxeg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy';
@@ -18,6 +20,7 @@ const CATALOG_IMAGE_EXTENSIONS = new Map([
 const SHOP_AVAILABILITY_KEY = 'setting:shop-accepting-orders';
 const DRY_CAKES_SECTION = '🍰 Dry Cakes';
 const DRY_FOOD_ITEMS_SECTION = '🍱 Dry Food Items';
+const MATERIALS_SECTION = '🎁 Non-Food Items and Packaging';
 const SHOP_WHATSAPP_URL = 'https://wa.me/918420290133';
 const CAKES_LOCAL_IMAGE_PRODUCTS = new Set([
     'fantasy coffee pastry',
@@ -42,10 +45,6 @@ const PAGES = [
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function normalizeName(name) {
-    return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-}
 
 function sectionCatalogKey(pageId, sectionName) {
     return `section:${pageId}:${encodeURIComponent(normalizeName(sectionName))}`;
@@ -423,29 +422,6 @@ function createCustomerProductCard(product, pageId) {
     return card;
 }
 
-function getProductRecords(root, pageId) {
-    const occurrences = new Map();
-    return [...root.querySelectorAll('.cake-card')].map(card => {
-        const name = card.querySelector('h3')?.textContent.trim();
-        const priceText = card.querySelector('.cake-price')?.textContent ?? '';
-        const price = Number(priceText.replace(/[^\d.]/g, ''));
-        if (!name || !Number.isFinite(price)) throw new Error(`Missing name or price in ${pageId}`);
-        const description = card.querySelector('.cake-info p:not(.cake-price):not(.item-unit)')?.textContent.trim() ?? '';
-        const norm = normalizeName(name);
-        const occ = occurrences.get(norm) ?? 0;
-        occurrences.set(norm, occ + 1);
-        return {
-            key: `${pageId}:${encodeURIComponent(norm)}:${occ}`,
-            name,
-            price,
-            description,
-            priceOnRequest: card.dataset.priceOnRequest === 'true',
-            imageUrl: card.querySelector('img')?.getAttribute('src') ?? '',
-            category: card.closest('.gallery-section')?.querySelector('.group-header h2')?.textContent.trim() ?? 'Products'
-        };
-    });
-}
-
 async function fetchCatalog() {
     const result = await supabase.from(TABLE).select('product_key, name, price, available, image_url, description, category');
     let data = result.data;
@@ -563,7 +539,9 @@ function updateCustomerOrderAvailability(acceptingOrders, message) {
 // ─── Customer page ────────────────────────────────────────────────────────────
 
 async function applyCustomerCatalog() {
-    installCatalogAdditions(document);
+    const isMaterialsView = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')
+        && new URLSearchParams(location.search).get('view') === 'materials';
+    if (!isMaterialsView) installCatalogAdditions(document);
     const pageId = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html') ? 'order-cakes' : 'cakes';
     const controlsShopAvailability = pageId === 'cakes';
     const root = document.documentElement;
@@ -624,6 +602,12 @@ async function applyCustomerCatalog() {
             stockAvailabilityPromise
         ]);
     } catch (error) {
+        if (isMaterialsView) {
+            const status = document.getElementById('materialsCatalogStatus');
+            status.setAttribute('role', 'alert');
+            status.style.cssText = 'text-align:center;padding:1rem;color:#b42318';
+            status.textContent = 'Could not load the materials catalog. Please refresh and try again.';
+        }
         if (controlsShopAvailability) {
             root.dataset.stockAvailability = 'unavailable';
             setCakeStockStatus('unavailable', 'We couldn’t verify current stock availability. Please try again shortly.');
@@ -693,7 +677,7 @@ async function applyCustomerCatalog() {
                 card.dataset.catalogAvailable !== 'false'
                 && card.dataset.stockAvailable === 'true'
             );
-            if (override?.available === false || (controlsShopAvailability && !hasAvailableProducts)) {
+            if ((!isMaterialsView && override?.available === false) || (controlsShopAvailability && !hasAvailableProducts)) {
                 section.style.setProperty('display', 'none', 'important');
             } else {
                 section.style.removeProperty('display');
@@ -706,6 +690,7 @@ async function applyCustomerCatalog() {
     const newEntries = Object.entries(catalog).filter(([k, v]) =>
         k.startsWith(`new:${pageId}:`)
         && v.available !== false
+        && (!isMaterialsView || normalizeName(v.category) === normalizeName(MATERIALS_SECTION))
     );
     if (newEntries.length) {
         const productGrids = new Map();
@@ -809,7 +794,11 @@ async function applyCustomerCatalog() {
         monitorCakesPromotion(promotionResult.promotion);
         updateBlockedControls();
         applySectionVisibility();
-    } else if (newEntries.length) {
+    } else if (newEntries.length || isMaterialsView) {
+        if (isMaterialsView) {
+            document.documentElement.dataset.materialsCatalogReady = 'true';
+            document.getElementById('materialsCatalogStatus').remove();
+        }
         document.dispatchEvent(new Event('catalog:products-updated'));
         updateBlockedControls();
         applySectionVisibility();
@@ -2045,6 +2034,13 @@ async function startAdmin() {
     const newImagePreview = document.getElementById('new-image-preview');
     const newImageSize = document.getElementById('new-image-size');
 
+    newPageSelect.addEventListener('change', () => {
+        const isMaterials = newPageSelect.value === 'shop-materials';
+        newCategoryInput.readOnly = isMaterials;
+        if (isMaterials) newCategoryInput.value = MATERIALS_SECTION;
+        else if (newCategoryInput.value === MATERIALS_SECTION) newCategoryInput.value = '';
+    });
+
     newImageInput.addEventListener('change', () => {
         const file = newImageInput.files[0];
         if (!file) { newImagePreview.hidden = true; newImageSize.textContent = ''; return; }
@@ -2080,7 +2076,8 @@ async function startAdmin() {
                 imageUrl = await uploadCatalogImage(file, name);
             }
             if (!imageUrl) imageUrl = resolveProductImage(name);
-            const pageIds = targetPage === 'both' ? ['cakes', 'order-cakes'] : [targetPage];
+            const pageIds = targetPage === 'both' ? ['cakes', 'order-cakes']
+                : [targetPage === 'shop-materials' ? 'order-cakes' : targetPage];
             for (const pageId of pageIds) {
                 const norm = normalizeName(name);
                 const key = `new:${pageId}:${encodeURIComponent(norm)}:${Date.now()}`;
@@ -2103,6 +2100,7 @@ async function startAdmin() {
             }
             setStatus(`Added "${name}" successfully.`);
             addForm.reset();
+            newCategoryInput.readOnly = false;
             newImagePreview.hidden = true;
             newImageSize.textContent = '';
             renderProducts();
@@ -2506,7 +2504,19 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
             if (!await hasStockAdminAccess()) {
                 throw new Error('Sign in with an authorized admin account to view current stock.');
             }
-            const [stockResult, lotsResult] = await Promise.all([
+            async function fetchMaterialKeys() {
+                const rows = [];
+                const pageSize = 1000;
+                for (let from = 0; ; from += pageSize) {
+                    const { data, error } = await supabase.rpc('get_public_materials_stock')
+                        .order('product_key').range(from, from + pageSize - 1);
+                    if (error) throw error;
+                    if (!Array.isArray(data)) throw new Error('Could not classify materials stock.');
+                    rows.push(...data);
+                    if (data.length < pageSize) return rows;
+                }
+            }
+            const [stockResult, lotsResult, materialRows] = await Promise.all([
                 supabase
                     .from('cakes_current_stock')
                     .select('product_key, name, price, quantity, image_url, category, updated_at')
@@ -2514,11 +2524,15 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
                 supabase
                     .from('cakes_current_stock_lots')
                     .select('lot_id, product_key, quantity, received_at')
-                    .order('received_at', { ascending: true })
+                    .order('received_at', { ascending: true }),
+                (isCurrentStockPage || isOrderCakesPage) ? fetchMaterialKeys() : Promise.resolve([])
             ]);
             if (stockResult.error) throw stockResult.error;
             if (lotsResult.error) throw lotsResult.error;
-            resolve({ items: stockResult.data ?? [], lots: lotsResult.data ?? [] });
+            const items = stockResult.data ?? [];
+            const lots = lotsResult.data ?? [];
+            resolve((isCurrentStockPage || isOrderCakesPage)
+                ? foodStockView(items, lots, materialRows) : { items, lots });
         } catch (error) {
             reject(toStockError(error, 'Could not load current stock.'));
         }
@@ -2745,10 +2759,7 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
                 if (!await hasStockAdminAccess()) {
                     throw new Error('Only an authorized admin can clear current stock.');
                 }
-                const { error } = await supabase
-                    .from('cakes_current_stock')
-                    .delete()
-                    .not('product_key', 'is', null);
+                const { error } = await supabase.rpc('clear_food_current_stock');
                 if (error) throw error;
                 resolve();
             } catch (error) {

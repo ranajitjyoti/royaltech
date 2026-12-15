@@ -15,6 +15,8 @@ const SHORTCUTS = [
 const PAGE_LINKS = [
     { href: './cakes.html', label: 'Cakes', icon: '\u{1F382}' },
     { href: './order-cakes.html', label: 'Orders', fullLabel: 'Order Cakes', icon: '\u{1F6D2}' },
+    { href: './order-cakes.html?view=materials', label: 'Packaging & disposables', icon: '\u{1F4E6}' },
+    { href: './materials-stock.html', label: 'Shop Operations Materials', icon: '\u{1F4E6}' },
     { href: './current-stock.html', label: 'Current Stock', icon: '\u{1F4E6}' },
     { href: './missing-items.html', label: 'Missing Stock', icon: '\u26A0\uFE0F' },
     { href: './return-items.html', label: 'Return Items', icon: '\u21A9\uFE0F' },
@@ -112,7 +114,10 @@ const fanHtml = fanItems.map((item, index) => {
 }).join('');
 
 const linksHtml = PAGE_LINKS.map(item => {
-    const active = item.href.replace('./', '').split('?')[0].toLowerCase() === currentFile ? ' active' : '';
+    const isMaterials = new URLSearchParams(location.search).get('view') === 'materials';
+    const itemIsMaterials = item.href.includes('?view=materials');
+    const active = item.href.replace('./', '').split('?')[0].toLowerCase() === currentFile
+        && (currentFile !== 'order-cakes.html' || isMaterials === itemIsMaterials) ? ' active' : '';
     const inner = `<span class="ico" aria-hidden="true">${item.icon}</span>${item.label}`;
     return item.admin
         ? `<button type="button" class="link${active}" id="admin-link">${inner}</button>`

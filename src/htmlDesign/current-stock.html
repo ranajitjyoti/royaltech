@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a3d2b">
-    <title>Current Shop Stock | Darun Delights</title>
+    <title>Current Food Stock | Darun Delights</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after { box-sizing: border-box; }
@@ -916,7 +916,8 @@
     </div>
     <header class="stock-hero">
         <div class="stock-hero-inner">
-            <h1>Current Shop Stock</h1>
+            <h1>Current Food Stock</h1>
+            <a href="./materials-stock.html" style="color:#fff;">View materials stock</a>
         </div>
     </header>
 
@@ -924,12 +925,12 @@
         <div class="stock-toolbar">
             <p class="stock-status" id="stockStatus" role="status" aria-live="polite">Loading current stock…</p>
             <div class="stock-actions">
-                <button class="clear-button" id="clearStock" type="button" hidden>Clear current stock (0/10)</button>
+                <button class="clear-button" id="clearStock" type="button" hidden>Clear food stock (0/10)</button>
                 <button class="refresh-button" id="refreshStock" type="button">Refresh stock</button>
             </div>
         </div>
         <p class="stock-admin-help" id="stockAdminHelp" hidden>
-            Updating or clearing stock requires an authorized admin sign-in.
+            Updating or clearing food stock requires an authorized admin sign-in.
             <a href="./order-cakes.html?v=missing-items-20261208" target="_blank" rel="noopener">Sign in on Order Cakes</a>, then return here.
         </p>
         <section class="stock-age-overview" aria-label="Total current stock">
@@ -999,8 +1000,8 @@
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=stock-missing-move-20261212"></script>
-    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
+    <script type="module" src="./catalog-manager.js?v=food-materials-20261215"></script>
+    <script type="module" src="./profile-menu.js?v=materials-stock-20261215"></script>
     <script src="./whatsapp-report-settings.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -2436,16 +2437,16 @@
 
             async function clearStock() {
                 clearClickCount += 1;
-                clearButton.textContent = `Clear current stock (${clearClickCount}/10)`;
+                clearButton.textContent = `Clear food stock (${clearClickCount}/10)`;
                 status.classList.remove('error');
                 if (clearClickCount < 10) {
-                    status.textContent = `Click “Clear current stock” ${10 - clearClickCount} more times to confirm.`;
+                    status.textContent = `Click “Clear food stock” ${10 - clearClickCount} more times to confirm.`;
                     return;
                 }
 
                 clearClickCount = 0;
-                clearButton.textContent = 'Clear current stock (0/10)';
-                if (!window.confirm('Clear all published current stock? This cannot be undone.')) {
+                clearButton.textContent = 'Clear food stock (0/10)';
+                if (!window.confirm('Clear all published food stock? Materials stock will not be cleared. This cannot be undone.')) {
                     status.textContent = 'Stock clear cancelled.';
                     return;
                 }

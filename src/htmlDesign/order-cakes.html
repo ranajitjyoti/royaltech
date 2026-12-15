@@ -1017,6 +1017,7 @@
     <!-- Hero -->
     <section class="hero">
         <h1>Order Cakes</h1>
+        <a id="catalogViewLink" href="./order-cakes.html?view=materials" style="color:#fff;text-decoration:underline;">Packaging &amp; disposables</a>
     </section>
 
     <!-- Search Bar -->
@@ -1754,9 +1755,39 @@
         </div>
     </dialog>
 
-    <script type="module" src="./catalog-manager.js?v=challan-catalog-20261211"></script>
-    <script type="module" src="./profile-menu.js?v=profile-menu-20261210-orders"></script>
-    <script type="module" src="./challan-import.js?v=challan-panel-20261212"></script>
+    <script>
+        const isMaterialsView = new URLSearchParams(location.search).get('view') === 'materials';
+        if (isMaterialsView) {
+            document.title = 'Shop Operations Materials | Darun Delights';
+            document.querySelector('.hero h1').textContent = 'Shop Operations Materials';
+            document.getElementById('catalogViewLink').textContent = 'Back to Order Cakes';
+            document.getElementById('catalogViewLink').href = './order-cakes.html';
+            document.getElementById('searchInput').placeholder = 'Search packaging and disposables...';
+            document.querySelector('.drawer-empty').innerHTML = 'Your cart is empty<br>Add some materials!';
+            document.querySelectorAll('.gallery-section:not([data-nonfood="true"])').forEach(section => section.remove());
+            document.querySelectorAll('.cake-card .btn-add-cart').forEach(button => { button.disabled = true; });
+            const status = document.createElement('p');
+            status.id = 'materialsCatalogStatus';
+            status.setAttribute('role', 'status');
+            status.style.cssText = 'text-align:center;padding:1rem';
+            status.textContent = 'Loading materials catalog...';
+            document.querySelector('.search-bar-wrap').after(status);
+            document.getElementById('challanLaunch').remove();
+            document.getElementById('challanNotice').remove();
+            document.getElementById('challanPanel').remove();
+            document.getElementById('challanReview').remove();
+        }
+    </script>
+    <script type="module" src="./catalog-manager.js?v=food-materials-20261215"></script>
+    <script type="module" src="./profile-menu.js?v=materials-stock-20261215"></script>
+    <script>
+        if (!isMaterialsView) {
+            const script = document.createElement('script');
+            script.type = 'module';
+            script.src = './challan-import.js?v=challan-panel-20261212';
+            document.body.append(script);
+        }
+    </script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
@@ -1999,7 +2030,9 @@
                 recordDamagedItemsButton.disabled = !entries.length || isPublishingStock || !isStockAdmin;
                 customItemDetails.hidden = !entries.length;
                 if (!entries.length) {
-                    drawerItems.innerHTML = '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
+                    drawerItems.innerHTML = isMaterialsView
+                        ? '<p class="drawer-empty">Your cart is empty<br>Add some materials!</p>'
+                        : '<p class="drawer-empty">Your cart is empty 🎂<br>Add some cakes!</p>';
                     return;
                 }
                 drawerItems.innerHTML = entries.map(([key, v]) => {
@@ -2097,6 +2130,7 @@
                 const unit    = card.dataset.unit || '';
                 const qtyStep = Number(card.dataset.qtyStep) || 1;
                 const addBtn  = card.querySelector('.btn-add-cart');
+                if (isMaterialsView) addBtn.disabled = false;
                 const qty     = card.querySelector('.qty-controls');
                 let num       = card.querySelector('.qty-num');
                 const section = card.closest('.gallery-section');
@@ -2198,7 +2232,7 @@
                 }
                 });
             }
-            initializeCartCards();
+            if (!isMaterialsView || document.documentElement.dataset.materialsCatalogReady === 'true') initializeCartCards();
             document.addEventListener('catalog:products-updated', initializeCartCards);
 
             async function runStockAction(action) {
@@ -2612,7 +2646,10 @@
                 searchClear.style.display = q ? 'block' : 'none';
                 const allCards = [...document.querySelectorAll('.cake-card')];
                 const matches = q
-                    ? allCards.filter(c => !c.hidden && c.querySelector('h3').textContent.toLowerCase().includes(q))
+                    ? allCards.filter(c => !c.hidden
+                        && (!isMaterialsView || (c.style.getPropertyValue('display') !== 'none'
+                            && c.closest('.gallery-section')?.style.getPropertyValue('display') !== 'none'))
+                        && c.querySelector('h3').textContent.toLowerCase().includes(q))
                     : pinnedCards;
                 searchResultsWrap.classList.add('open');
                 if (!matches.length) {

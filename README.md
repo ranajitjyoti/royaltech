@@ -1,5 +1,43 @@
 # royaltech
 
+## Shop operations materials
+
+Open **Packaging & disposables** from Order Cakes or Shop Management. This view
+uses the existing Order Cakes non-food catalog and stock, including its cart and
+stock actions. In Shop Management, choose **Shop operations materials** under
+**Product → Show on page** to add an item and optional photo. Edit existing
+items under **Catalog → Order cakes page → Non-Food Items and Packaging**.
+Items in this category remain in the Order Cakes catalog as well, subject to
+its visibility settings.
+The materials view shows the category even if it is hidden on Order Cakes;
+individual item visibility settings still apply.
+
+## Materials stock page
+
+Run `src/htmlDesign/supabase-materials-stock.sql` in the Supabase SQL Editor
+after `supabase-catalog.sql` and `supabase-cakes-current-stock.sql`. The new
+function makes materials stock keys and quantities public, without granting
+public access to the stock table. Open **Shop Operations Materials** from the
+profile menu to search and filter the catalog by stock status. Items without a
+stock record appear under Out of stock and are marked "No stock recorded yet".
+Quantities include all current stock, including older lots. The legacy keys in
+the SQL file must be kept in sync if the static non-food cards change.
+
+Re-run the materials stock SQL after upgrading to enable stock edits and the
+food-only Current Stock view and clear action. Add materials with the card
+buttons, adjust their quantities, and open the floating cart to send them to
+WhatsApp; review and send the draft
+there. Authorized admins can also use **More** on a card to confirm a count, or
+choose **Add new stock** or **Update current count** in the cart. Updates use the existing stock
+lot and FIFO logic and reject stock keys belonging to a food category. Changes
+appear on this page after saving; food items are not listed here. The legacy
+Ketchup card is excluded from materials stock even though it remains in the
+Order Cakes non-food catalog.
+
+Current Stock shows food only, including ketchup. Its totals, lot details and
+clear action exclude materials. Existing materials remain in the shared stock
+database and are managed on the materials page.
+
 ## Move current stock to Missing Items
 
 Run `src/htmlDesign/supabase-cakes-missing-items.sql` in the Supabase SQL Editor
