@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { deepStrictEqual, equal, match, throws } from 'node:assert/strict';
 import { selectChallanItems } from './challan-selection.mjs';
-import { findChallanHeader, findChallanRows } from './challan-header.mjs';
+import { findChallanHeader, findChallanRows, readScannedIdentity, validateManualIdentity } from './challan-header.mjs';
 
 const food = { productKey: 'food', name: 'Cake', nonFood: false };
 const packaging = { productKey: 'packaging', name: 'Spoon', nonFood: true };
@@ -13,6 +13,33 @@ const row = (number, name, changes = {}) => ({
     numberCheck: String(number), item: name, code: name,
     unit: { text: 'PCS' }, quantityWord: { text: '2', confidence: 95 },
     quantityCheck: '2', ...changes
+});
+
+test('requires manual verification for a scanned order with no delivery date and conflicting OCR numbers', () => {
+    const identity = readScannedIdentity('Sales Order SAL-ORD-2026-01199\nSAL-ORD-2026-01129\nOrder Date 15-12-2026');
+    deepStrictEqual(identity.identityReview, {
+        orders: ['SAL-ORD-2026-01199', 'SAL-ORD-2026-01129'], orderRequired: true
+    });
+    equal(identity.deliveryDate, null);
+    throws(() => validateManualIdentity('', 'SAL-ORD-2026-01199', false, true, '2026-12-16'), /delivery date/);
+    throws(() => validateManualIdentity('2026-12-16', '', true, true, '2026-12-16'), /order number/);
+    deepStrictEqual(validateManualIdentity('2026-12-16', 'sal-ord-2026-01199', false, true, '2026-12-16'), {
+        deliveryDate: '2026-12-16', orderNumber: 'SAL-ORD-2026-01199'
+    });
+});
+
+test('validates manually supplied dates and requires an explicit no-order confirmation', () => {
+    const identity = readScannedIdentity('Delivery Challan');
+    equal(identity.identityReview.orderRequired, false);
+    throws(() => validateManualIdentity('2026-12-17', '', true, false, '2026-12-16'), /delivery date/);
+    throws(() => validateManualIdentity('2026-02-31', '', true, false, '2026-12-16'), /delivery date/);
+    throws(() => validateManualIdentity('2026-12-16', '', false, false, '2026-12-16'), /order number/);
+    deepStrictEqual(validateManualIdentity('2026-12-16', '', true, false, '2026-12-16'), {
+        deliveryDate: '2026-12-16', orderNumber: null
+    });
+    deepStrictEqual(readScannedIdentity('SAL-ORD-2026-01199 Delivery Date: 16-12-2026'), {
+        orderNumber: 'SAL-ORD-2026-01199', deliveryDate: '2026-12-16'
+    });
 });
 
 test('imports verified food and skips non-food items', () => {

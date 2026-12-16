@@ -1,6 +1,6 @@
 import { MATCH_ALIASES } from './catalog-additions.js?v=challan-import-20261211';
 import { normalize, selectChallanItems } from './challan-selection.mjs?v=challan-name-20261212';
-import { findChallanHeader, findChallanRows } from './challan-header.mjs?v=challan-name-20261212';
+import { findChallanHeader, findChallanRows, readScannedIdentity, validateManualIdentity } from './challan-header.mjs?v=challan-identity-20261216';
 import { parseDigitalChallan } from './challan-digital.mjs?v=challan-name-20261212';
 
 const launch = document.getElementById('challanLaunch');
@@ -13,6 +13,12 @@ const details = document.getElementById('challanDetails');
 const notice = document.getElementById('challanNotice');
 const review = document.getElementById('challanReview');
 const reviewInfo = document.getElementById('challanReviewInfo');
+const identityReview = document.getElementById('challanIdentityReview');
+const identityHints = document.getElementById('challanIdentityHints');
+const deliveryDateInput = document.getElementById('challanDeliveryDate');
+const orderNumberInput = document.getElementById('challanOrderNumber');
+const noOrderLabel = document.getElementById('challanNoOrderLabel');
+const noOrderInput = document.getElementById('challanNoOrder');
 const reviewItems = document.getElementById('challanReviewItems');
 const skippedSection = document.getElementById('challanSkippedSection');
 const reviewSkipped = document.getElementById('challanReviewSkipped');
@@ -127,7 +133,17 @@ function showReview(result, documentHash, catalog) {
         }
     }
     pendingImport = { ...result, documentHash, products };
-    reviewInfo.textContent = result.orderNumber
+    identityReview.hidden = !result.identityReview;
+    deliveryDateInput.value = '';
+    orderNumberInput.value = '';
+    noOrderInput.checked = false;
+    noOrderLabel.hidden = Boolean(result.identityReview?.orderRequired);
+    identityHints.textContent = result.identityReview?.orders.length
+        ? `Possible order numbers read from the PDF: ${result.identityReview.orders.join(', ')}. Check the original before entering the correct number.`
+        : 'Check the original PDF for an order number.';
+    reviewInfo.textContent = result.identityReview
+        ? 'The delivery date or order number could not be verified automatically. Enter the actual delivery date and check the order number.'
+        : result.orderNumber
         ? `${result.orderNumber} · Delivery date: ${result.deliveryDate}`
         : `Delivery date: ${result.deliveryDate}. No order number: only this exact PDF is checked for duplicates.`;
     reviewStatus.textContent = '';
@@ -238,6 +254,22 @@ review.addEventListener('cancel', event => {
 confirmReview.addEventListener('click', async () => {
     if (busy || !pendingImport) return;
     const currentImport = pendingImport;
+    if (currentImport.identityReview) {
+        try {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+            }).formatToParts(new Date());
+            const part = type => parts.find(item => item.type === type).value;
+            Object.assign(currentImport, validateManualIdentity(
+                deliveryDateInput.value, orderNumberInput.value, noOrderInput.checked,
+                currentImport.identityReview.orderRequired, `${part('year')}-${part('month')}-${part('day')}`
+            ));
+        } catch (error) {
+            reviewStatus.textContent = error.message;
+            reviewStatus.classList.add('error');
+            return;
+        }
+    }
     const matches = [...reviewItems.querySelectorAll('select')];
     const unresolved = matches.find(select => !select.value);
     if (unresolved) {
@@ -374,22 +406,6 @@ function catalogIndex() {
     return byName;
 }
 
-function parseDocumentIdentity(text) {
-    const orders = [...new Set(text.match(/\bSAL-ORD-\d{4}-\d+\b/g) ?? [])];
-    const dates = [...text.matchAll(/Delivery\s+Date\s+(\d{2})-(\d{2})-(\d{4})/gi)]
-        .map(match => `${match[3]}-${match[2]}-${match[1]}`);
-    const uniqueDates = [...new Set(dates)];
-    if (orders.length !== 1 || uniqueDates.length !== 1) {
-        throw new Error('Could not confidently read one order number and delivery date. No stock was changed.');
-    }
-    const date = uniqueDates[0];
-    const parsed = new Date(`${date}T00:00:00Z`);
-    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-        throw new Error('The delivery date could not be verified. No stock was changed.');
-    }
-    return { orderNumber: orders[0], deliveryDate: date };
-}
-
 async function readDigits(worker, canvas, x, y, width, height) {
     const crop = document.createElement('canvas');
     crop.width = Math.ceil(width * 2);
@@ -465,7 +481,7 @@ async function readChallan(buffer, catalog) {
         if (worker) await worker.terminate();
         await pdf.destroy();
     }
-    const identity = parseDocumentIdentity(text);
+    const identity = readScannedIdentity(text);
     return { ...identity, ...selectChallanItems(pages, catalog) };
 }
 

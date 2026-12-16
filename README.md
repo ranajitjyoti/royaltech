@@ -55,6 +55,9 @@ adjust them if needed; stock is updated only after selecting **Add stock**.
 The importer reads item names and quantities, plus the delivery date and order
 number where present for stock history and duplicate checks. It does not import
 challan prices; stock uses the catalog price.
+For a scanned PDF with an unreadable or missing delivery date or order number,
+enter the actual delivery date and verify the order number during review. The
+order date is not automatically treated as the delivery date.
 
 The importer supports the supplied scanned Sales Order layout and the supplied
 text-based Delivery Challan layout. Other layouts may not be recognized. PDF

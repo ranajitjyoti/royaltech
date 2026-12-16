@@ -1742,6 +1742,14 @@
     <dialog class="challan-review" id="challanReview" aria-labelledby="challanReviewTitle">
         <h2 id="challanReviewTitle">Review food stock</h2>
         <p id="challanReviewInfo"></p>
+        <div id="challanIdentityReview" hidden>
+            <p id="challanIdentityHints"></p>
+            <label for="challanDeliveryDate">Actual delivery date</label>
+            <input id="challanDeliveryDate" type="date">
+            <label for="challanOrderNumber">Order number</label>
+            <input id="challanOrderNumber" type="text" placeholder="SAL-ORD-YYYY-NNNNN" autocomplete="off">
+            <label id="challanNoOrderLabel"><input id="challanNoOrder" type="checkbox"> I checked: this PDF has no order number. Only identical PDFs can be detected as duplicates.</label>
+        </div>
         <p>Check the quantities before adding stock. Changes apply only after confirmation.</p>
         <ul class="challan-review-list" id="challanReviewItems"></ul>
         <details id="challanSkippedSection" hidden>
@@ -1784,7 +1792,7 @@
         if (!isMaterialsView) {
             const script = document.createElement('script');
             script.type = 'module';
-            script.src = './challan-import.js?v=challan-panel-20261212';
+            script.src = './challan-import.js?v=challan-identity-20261216';
             document.body.append(script);
         }
     </script>

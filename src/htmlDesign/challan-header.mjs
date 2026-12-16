@@ -2,6 +2,41 @@ function headingText(word) {
     return word.text.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '');
 }
 
+export function readScannedIdentity(text) {
+    const orders = [...new Set(text.match(/\bSAL-ORD-\d{4}-\d+\b/gi)?.map(order => order.toUpperCase()) ?? [])];
+    const dates = [...new Set([...text.matchAll(/\bDelivery\s+Date\s*:?\s*(\d{2})-(\d{2})-(\d{4})\b/gi)]
+        .map(match => `${match[3]}-${match[2]}-${match[1]}`))];
+    if (orders.length === 1 && dates.length === 1 && isValidDeliveryDate(dates[0])) {
+        return { orderNumber: orders[0], deliveryDate: dates[0] };
+    }
+    return {
+        orderNumber: null, deliveryDate: null,
+        identityReview: { orders, orderRequired: orders.length > 0 || /\bSales\s+Order\b/i.test(text) }
+    };
+}
+
+function isValidDeliveryDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function validateManualIdentity(date, order, noOrder, orderRequired, today) {
+    if (!isValidDeliveryDate(date) || date > today) {
+        throw new Error('Enter the actual delivery date, not a future date.');
+    }
+    const orderNumber = order.trim().toUpperCase();
+    if (noOrder && (orderRequired || orderNumber)) {
+        throw new Error('Verify and enter the order number shown on the PDF.');
+    }
+    if (!noOrder && !/^SAL-ORD-\d{4}-\d+$/.test(orderNumber)) {
+        throw new Error(orderRequired
+            ? 'Enter the valid order number shown on the PDF.'
+            : 'Enter a valid order number from the PDF, or confirm there is none.');
+    }
+    return { deliveryDate: date, orderNumber: noOrder ? null : orderNumber };
+}
+
 export function findChallanHeader(words) {
     const matches = [];
     for (const quantity of words.filter(word => headingText(word) === 'quantity')) {
