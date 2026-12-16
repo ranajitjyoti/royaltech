@@ -1,17 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 
-// On customer cakes.html, show the shared profile menu only to authorized admins.
 const SUPABASE_URL = 'https://flsfsjtyfrpdbhyauxeg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy';
 const ADMIN_EMAILS = new Set(['ranojitjyoti@gmail.com', 'connect@deeplinkdata.com']);
 
-// Radial shortcuts (current page is skipped) and the full list shown in the Profile popup.
-const SHORTCUTS = [
-    { file: 'order-cakes.html', label: 'Orders', fullLabel: 'Order Cakes', icon: '\u{1F6D2}' },
-    { file: 'current-stock.html', label: 'Current Stock', icon: '\u{1F4E6}' },
-    { file: 'missing-items.html', label: 'Missing Stock', icon: '\u26A0\uFE0F' },
-    { file: 'return-items.html', label: 'Return Items', icon: '\u21A9\uFE0F' }
-];
 const PAGE_LINKS = [
     { href: './cakes.html', label: 'Cakes', icon: '\u{1F382}' },
     { href: './order-cakes.html', label: 'Orders', fullLabel: 'Order Cakes', icon: '\u{1F6D2}' },
@@ -23,6 +15,7 @@ const PAGE_LINKS = [
     { href: './cakes-management.html?settings=1', label: 'Admin', icon: '\u{1F6E0}\uFE0F', admin: true },
     { href: './analytics.html', label: 'Analytics', icon: '\u{1F4CA}' },
     { href: './staff.html', label: 'Staff', icon: '\u{1F465}' },
+    { href: './accounts.html', label: 'Accounts', icon: '\u{1F4B0}' },
     { href: './expenses.html', label: 'Expenses', icon: '\u{1F4B8}' },
     { href: './cakes-admin.html', label: 'About Shop', icon: '\u2139\uFE0F' }
 ];
@@ -34,22 +27,14 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
-.menu { --fy: 1; position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 10001; font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1a3d2b; }
+.menu { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 10001; font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1a3d2b; }
 .menu[hidden] { display: none; }
-.menu.is-floating { top: auto; right: 20px; bottom: 82px; --fy: -1; }
+.menu.is-floating { top: auto; right: 20px; bottom: 82px; }
 .menu-toggle { width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,0.8); border-radius: 50%; background: #fff; color: #1a3d2b; box-shadow: 0 3px 14px rgba(0,0,0,0.25); cursor: pointer; font-size: 1.35rem; }
-.menu-toggle:focus-visible, .fan a:focus-visible, .link:focus-visible, .auth:focus-visible { outline: 3px solid #2e8b57; outline-offset: 3px; }
-.menu.open .menu-toggle { background: #1a3d2b; color: #fff; transition: transform .3s; transform: rotate(360deg); }
-.fan { position: absolute; top: 0; right: 0; width: 48px; height: 48px; pointer-events: none; }
-.menu:not(.open) .fan { display: none; }
-.fan a, .fan button { position: absolute; top: -2px; right: -2px; width: 52px; height: 52px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border: none; border-radius: 50%; background: #fff; color: #1a3d2b; box-shadow: 0 4px 14px rgba(0,0,0,0.25); font: inherit; font-size: 0.5rem; font-weight: 700; line-height: 1.1; text-align: center; text-decoration: none; cursor: pointer; pointer-events: auto; transform: translate(var(--x), calc(var(--y) * var(--fy))); animation: pop .35s cubic-bezier(.34,1.56,.64,1) both; animation-delay: var(--d); }
-.fan a:hover, .fan button:hover { background: #e8f5ee; }
-.fan a[href="./order-cakes.html"] { font-size: 0.625rem; }
-.fan .ico { font-size: 1.1rem; }
-@keyframes pop { from { opacity: 0; transform: translate(0,0) scale(.2); } to { opacity: 1; transform: translate(var(--x), calc(var(--y) * var(--fy))) scale(1); } }
+.menu-toggle:focus-visible, .link:focus-visible, .auth:focus-visible { outline: 3px solid #2e8b57; outline-offset: 3px; }
 .overlay { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,35,25,0.55); backdrop-filter: blur(3px); animation: fade .2s ease; font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1a3d2b; }
 .overlay[hidden] { display: none; }
-.card { position: relative; width: min(360px, 100%); overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.35); animation: rise .25s ease; }
+.card { position: relative; width: min(360px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; overflow-x: hidden; border-radius: 18px; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.35); animation: rise .25s ease; }
 .head { display: flex; align-items: center; gap: 14px; padding: 22px 52px 18px 20px; background: linear-gradient(135deg, #1a3d2b, #2e8b57); color: #fff; }
 .avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.2); font-size: 1.5rem; }
 .head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
@@ -59,6 +44,7 @@ const CSS = `
 .close { position: absolute; top: 10px; right: 14px; border: none; background: none; font-size: 1.6rem; line-height: 1; color: #fff; opacity: .85; cursor: pointer; }
 .close:hover { opacity: 1; }
 .list { padding: 8px; max-height: 60vh; overflow-y: auto; }
+.list[hidden] { display: none; }
 .link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: none; border-radius: 10px; background: none; color: #1a3d2b; font: inherit; font-size: 0.92rem; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; transition: background .15s; }
 .link:hover { background: #f0f7f3; }
 .link.active { background: #e8f5ee; }
@@ -93,25 +79,11 @@ input:focus { border-color: #2e8b57; box-shadow: 0 0 0 3px rgba(46,139,87,0.15);
 @keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
 @media (max-width: 600px) {
     .overlay { align-items: flex-end; padding: 0; }
-    .card { width: 100%; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); animation: sheet .28s ease; }
+    .card { width: 100%; max-height: 100vh; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); animation: sheet .28s ease; }
     .login-card { padding: 28px 20px calc(22px + env(safe-area-inset-bottom)); }
     input { font-size: 16px; }
 }
 `;
-
-const shortcuts = SHORTCUTS.filter(item => item.file !== currentFile);
-const fanItems = [...shortcuts.map(item => ({ ...item, href: `./${item.file}` })), { id: 'profile', label: 'Profile', icon: '\u{1F464}' }];
-const radius = 105;
-const fanHtml = fanItems.map((item, index) => {
-    const angle = (Math.PI / 2) + (Math.PI / 2) * (index / (fanItems.length - 1));
-    const x = Math.round(radius * Math.cos(angle));
-    const y = Math.round(radius * Math.sin(angle));
-    const style = `--x:${x}px;--y:${y}px;--d:${(index * 0.05).toFixed(2)}s`;
-    const inner = `<span class="ico" aria-hidden="true">${item.icon}</span>${item.label}`;
-    return item.id === 'profile'
-        ? `<button type="button" id="open-profile" style="${style}">${inner}</button>`
-        : `<a href="${item.href}" style="${style}"${item.fullLabel ? ` aria-label="${item.fullLabel}"` : ''}>${inner}</a>`;
-}).join('');
 
 const linksHtml = PAGE_LINKS.map(item => {
     const isMaterials = new URLSearchParams(location.search).get('view') === 'materials';
@@ -130,8 +102,7 @@ const root = host.attachShadow({ mode: 'open' });
 root.innerHTML = `
 <style>${CSS}</style>
 <div class="menu" id="menu">
-    <button class="menu-toggle" id="toggle" type="button" aria-label="Profile menu" aria-expanded="false"><span aria-hidden="true">\u{1F464}</span></button>
-    <nav class="fan" aria-label="Profile menu options">${fanHtml}</nav>
+    <button class="menu-toggle" id="toggle" type="button" aria-label="Profile menu" aria-controls="profile-modal" aria-expanded="false"><span aria-hidden="true">\u{1F464}</span></button>
 </div>
 <div class="overlay" id="profile-modal" hidden>
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="profile-title">
@@ -140,7 +111,7 @@ root.innerHTML = `
             <div class="avatar" aria-hidden="true">\u{1F464}</div>
             <div><h2 id="profile-title">Profile</h2><p class="status" id="status">Not signed in</p></div>
         </div>
-        <div class="list">${linksHtml}</div>
+        <nav class="list" id="profile-links" aria-label="Profile menu options" hidden>${linksHtml}</nav>
         <div class="foot">
             <button class="auth login" id="login-btn" type="button">Login</button>
             <button class="auth logout" id="logout-btn" type="button" hidden>Logout</button>
@@ -165,20 +136,21 @@ document.body.appendChild(host);
 
 const $ = id => root.getElementById(id);
 const menu = $('menu');
-menu.hidden = currentFile === 'cakes.html';
 const profileModal = $('profile-modal');
 const loginModal = $('login-modal');
 const loginMsg = $('login-msg');
 let isAdmin = false;
+let authRevision = 0;
 
-function setMenuOpen(open) {
-    menu.classList.toggle('open', open);
+function setProfileOpen(open) {
+    profileModal.hidden = !open;
     $('toggle').setAttribute('aria-expanded', String(open));
+    if (open) (isAdmin ? $('profile-close') : $('login-btn')).focus();
 }
 
 function setAuthState(signedIn) {
     isAdmin = signedIn;
-    menu.hidden = currentFile === 'cakes.html' && !signedIn;
+    $('profile-links').hidden = !signedIn;
     $('login-btn').hidden = signedIn;
     $('logout-btn').hidden = !signedIn;
     $('status').textContent = signedIn ? 'Signed in as admin' : 'Not signed in';
@@ -186,11 +158,16 @@ function setAuthState(signedIn) {
 }
 
 async function refreshAuth() {
+    const revision = ++authRevision;
     try {
-        const { data } = await supabase.auth.getSession();
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (revision !== authRevision) return;
         const email = data.session?.user?.email?.toLocaleLowerCase();
         setAuthState(Boolean(email && ADMIN_EMAILS.has(email)));
-    } catch {
+    } catch (error) {
+        if (revision !== authRevision) return;
+        console.error('Could not verify profile access:', error);
         setAuthState(false);
     }
 }
@@ -232,43 +209,39 @@ async function signOut() {
 }
 
 // Pages other than Order Cakes read the session once, so reload to apply the new state.
-function applyAuthChange() {
+async function applyAuthChange(showProfile = false) {
     if (usesCatalogAuthEvents) {
-        refreshAuth();
+        await refreshAuth();
+        if (showProfile && isAdmin) setProfileOpen(true);
         return;
     }
     window.location.reload();
 }
 
 function openLogin() {
-    profileModal.hidden = true;
+    setProfileOpen(false);
     loginMsg.textContent = '';
     loginMsg.classList.remove('error');
     loginModal.hidden = false;
     $('email').focus();
 }
 
-$('toggle').addEventListener('click', event => {
-    event.stopPropagation();
-    setMenuOpen(!menu.classList.contains('open'));
-});
-document.addEventListener('click', event => {
-    if (!event.composedPath().includes(menu)) setMenuOpen(false);
-});
-$('open-profile').addEventListener('click', () => {
-    setMenuOpen(false);
-    profileModal.hidden = false;
-});
-$('profile-close').addEventListener('click', () => { profileModal.hidden = true; });
-$('login-close').addEventListener('click', () => { loginModal.hidden = true; });
+$('toggle').addEventListener('click', () => setProfileOpen(profileModal.hidden));
+$('profile-close').addEventListener('click', () => { setProfileOpen(false); $('toggle').focus(); });
+$('login-close').addEventListener('click', () => { loginModal.hidden = true; $('toggle').focus(); });
 [profileModal, loginModal].forEach(overlay => overlay.addEventListener('click', event => {
-    if (event.target === overlay) overlay.hidden = true;
+    if (event.target === overlay) {
+        if (overlay === profileModal) setProfileOpen(false);
+        else overlay.hidden = true;
+        $('toggle').focus();
+    }
 }));
 document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    profileModal.hidden = true;
+    const wasOpen = !profileModal.hidden || !loginModal.hidden;
+    setProfileOpen(false);
     loginModal.hidden = true;
-    setMenuOpen(false);
+    if (wasOpen) $('toggle').focus();
 });
 $('admin-link').addEventListener('click', () => {
     if (isAdmin) {
@@ -283,8 +256,8 @@ $('logout-btn').addEventListener('click', async () => {
     button.disabled = true;
     try {
         await signOut();
-        profileModal.hidden = true;
-        applyAuthChange();
+        setProfileOpen(false);
+        await applyAuthChange();
     } catch {
         button.textContent = 'Could not log out - try again';
         window.setTimeout(() => { button.textContent = 'Logout'; }, 2500);
@@ -309,7 +282,7 @@ $('login-form').addEventListener('submit', async event => {
         $('password').value = '';
         loginMsg.textContent = '';
         loginModal.hidden = true;
-        applyAuthChange();
+        await applyAuthChange(true);
     } catch (error) {
         loginMsg.classList.add('error');
         loginMsg.textContent = error instanceof Error ? error.message : 'Could not sign in.';
@@ -322,11 +295,15 @@ const syncFloating = () => {
     const floating = window.scrollY > 80;
     if (floating === menu.classList.contains('is-floating')) return;
     menu.classList.toggle('is-floating', floating);
-    setMenuOpen(false);
 };
 window.addEventListener('scroll', syncFloating, { passive: true });
 syncFloating();
 
 window.addEventListener('focus', refreshAuth);
 document.addEventListener('cakes-stock:auth-changed', refreshAuth);
+supabase.auth.onAuthStateChange((_event, session) => {
+    authRevision += 1;
+    const email = session?.user?.email?.toLocaleLowerCase();
+    setAuthState(Boolean(email && ADMIN_EMAILS.has(email)));
+});
 refreshAuth();

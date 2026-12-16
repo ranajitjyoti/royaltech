@@ -697,6 +697,11 @@
             text-align: left;
         }
         .shop-management-content > details button { padding: 8px 10px; font-size: 0.78rem; }
+        .account-category-content { padding: 14px; }
+        .account-category-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+        .account-category-form input, .account-category-form select { padding: 9px; border: 1px solid #cbdccf; border-radius: 8px; font: inherit; }
+        .account-category-list { display: grid; gap: 8px; padding: 0; list-style: none; }
+        .account-category-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         @media (max-width: 800px) {
             .product-category-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
             .product-preview-image { height: 180px; aspect-ratio: auto; }
@@ -754,7 +759,7 @@
         <p class="status" id="catalog-status" role="status" aria-live="polite"></p>
 
         <div id="admin-panel" hidden>
-            <details class="admin-profile-menu">
+            <details class="admin-profile-menu" hidden>
                 <summary aria-label="Profile menu" title="Profile menu"><span aria-hidden="true">👤</span></summary>
                 <nav class="admin-profile-menu-options" aria-label="Profile menu options">
                     <button class="admin-profile-logout" id="admin-logout" type="button">Sign out</button>
@@ -769,6 +774,24 @@
                         <a href="./order-cakes.html" target="_blank" rel="noopener" aria-label="Preview Order Cakes page">Order Cakes</a>
                         <a href="./order-cakes.html?view=materials" target="_blank" rel="noopener">Packaging &amp; disposables</a>
                     </nav>
+
+            <details class="shop-management-subsection" id="account-categories">
+                <summary><h2>Accounts categories</h2></summary>
+                <div class="account-category-content">
+                    <p>Add or disable expense and credit categories. Existing transactions are not changed.</p>
+                    <form id="account-category-form" class="account-category-form">
+                        <label class="field">Type
+                            <select id="account-category-kind"><option value="expense">Expense</option><option value="credit">Credit</option></select>
+                        </label>
+                        <label class="field">Category name
+                            <input id="account-category-name" maxlength="80" required autocomplete="off">
+                        </label>
+                        <button type="submit" id="account-category-add">Add category</button>
+                    </form>
+                    <p id="account-category-status" role="status" aria-live="polite"></p>
+                    <ul id="account-category-list" class="account-category-list"></ul>
+                </div>
+            </details>
 
             <details class="shop-availability" aria-labelledby="shop-availability-title">
                 <summary><h2 id="shop-availability-title" tabindex="-1">Shop orders</h2></summary>
@@ -890,7 +913,9 @@
                         </label>
                         <button type="submit" class="btn-add-product">+ Add Product</button>
                     </div>
+                    <p class="status" id="add-product-status" role="status" aria-live="polite"></p>
                     <p>For packaging and disposables, choose <strong>Shop operations materials</strong>. Existing materials can be edited in Catalog under Order cakes and Non-Food Items and Packaging.</p>
+                    <p>New materials appear under Out of stock until stock is added. <a href="./materials-stock.html">Open Shop Operations Materials</a>.</p>
                 </form>
             </details>
 
@@ -934,7 +959,8 @@
             <section id="product-list" aria-label="Products"></section>
         </div>
     </main>
-    <script type="module" src="./catalog-manager.js?v=materials-20261215"></script>
-    <script type="module" src="./profile-menu.js?v=materials-stock-20261215"></script>
+    <script type="module" src="./catalog-manager.js?v=materials-add-status-20261216"></script>
+    <script type="module" src="./profile-menu.js?v=profile-direct-20261216"></script>
+    <script type="module" src="./accounts-admin.js?v=20261216"></script>
 </body>
 </html>

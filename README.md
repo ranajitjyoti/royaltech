@@ -1,5 +1,25 @@
 # royaltech
 
+## Accounts
+
+Run `src/htmlDesign/supabase-cakes-expenses.sql`, then
+`src/htmlDesign/supabase-cakes-accounts.sql` in the Supabase SQL Editor.
+Authorized admins can open **Accounts** from Profile, enter the money held now
+as the opening balance, then record expenses and credits. The balance is the
+opening amount plus credits minus expenses recorded after the opening was set;
+negative balances are allowed. Earlier expenses remain in history but are not
+deducted again, and later edits or deletion of those earlier records do not change
+the balance. Correcting the opening amount does not reset its starting time.
+New Accounts entries use the server's India date; the Expenses page allows a
+payment date to be chosen. Existing Expenses entries recorded
+after setup, including later edits and deletions, affect the same balance.
+
+PhonePe, Bank Deposit and Self Funding are credits: record only money newly
+entering this balance, not transfers of money already counted. Sales and other
+cash flows are not added automatically. Admins can add or disable expense and
+credit categories under **Shop Management → Accounts categories**; historic
+entries are preserved. Other one-off categories can be entered during an update.
+
 ## Shop operations materials
 
 Open **Packaging & disposables** from Order Cakes or Shop Management. This view
@@ -7,6 +27,8 @@ uses the existing Order Cakes non-food catalog and stock, including its cart and
 stock actions. In Shop Management, choose **Shop operations materials** under
 **Product → Show on page** to add an item and optional photo. Edit existing
 items under **Catalog → Order cakes page → Non-Food Items and Packaging**.
+Check the confirmation or error beside Add Product before retrying. New
+materials appear as out of stock until stock is added.
 Items in this category remain in the Order Cakes catalog as well, subject to
 its visibility settings.
 The materials view shows the category even if it is hidden on Order Cakes;

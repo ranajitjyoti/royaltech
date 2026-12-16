@@ -2033,6 +2033,13 @@ async function startAdmin() {
     const newImageInput = document.getElementById('new-product-image');
     const newImagePreview = document.getElementById('new-image-preview');
     const newImageSize = document.getElementById('new-image-size');
+    const addProductStatus = document.getElementById('add-product-status');
+
+    function setAddProductStatus(message, isError = false) {
+        addProductStatus.textContent = message;
+        addProductStatus.classList.toggle('error', isError);
+        setStatus(message, isError);
+    }
 
     newPageSelect.addEventListener('change', () => {
         const isMaterials = newPageSelect.value === 'shop-materials';
@@ -2064,11 +2071,13 @@ async function startAdmin() {
         const category = normalizeProductCategory(newCategoryInput.value.trim());
         const targetPage = newPageSelect.value;
         if (!name || !Number.isFinite(price) || price < 0) {
-            setStatus('Enter a valid name and price.', true); return;
+            setAddProductStatus('Enter a valid name and price.', true); return;
         }
         const submitBtn = addForm.querySelector('.btn-add-product');
         submitBtn.disabled = true;
         submitBtn.textContent = 'Adding…';
+        setAddProductStatus('Adding product…');
+        let saved = false;
         try {
             let imageUrl = '';
             const file = newImageInput.files[0];
@@ -2098,14 +2107,25 @@ async function startAdmin() {
                     category
                 };
             }
-            setStatus(`Added "${name}" successfully.`);
+            saved = true;
             addForm.reset();
-            newCategoryInput.readOnly = false;
+            if (targetPage === 'shop-materials') {
+                newPageSelect.value = targetPage;
+                newCategoryInput.value = MATERIALS_SECTION;
+                newCategoryInput.readOnly = true;
+            } else {
+                newCategoryInput.readOnly = false;
+            }
             newImagePreview.hidden = true;
             newImageSize.textContent = '';
             renderProducts();
+            setAddProductStatus(targetPage === 'shop-materials'
+                ? `Added "${name}" to Shop Operations Materials. It will appear under Out of stock until stock is added.`
+                : `Added "${name}" successfully.`);
         } catch (err) {
-            setStatus(err instanceof Error ? err.message : 'Could not add product.', true);
+            setAddProductStatus(saved
+                ? `Added "${name}", but the catalog could not refresh. Reload before adding it again.`
+                : `Could not confirm product save: ${getErrorMessage(err, 'Unknown error')}. Check the catalog before retrying.`, true);
         } finally {
             submitBtn.disabled = false;
             submitBtn.textContent = '+ Add Product';
