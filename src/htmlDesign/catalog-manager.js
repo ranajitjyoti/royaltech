@@ -2609,6 +2609,26 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
     }
 
     if (isCurrentStockPage) {
+        document.addEventListener('cakes-stock:bulk-update', async event => {
+            const { items, action, resolve, reject } = event.detail ?? {};
+            if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+            try {
+                if (!await hasStockAdminAccess()) {
+                    throw new Error('Only an authorized admin can update food stock.');
+                }
+                if (!Array.isArray(items) || !items.length || !['remove', 'missing'].includes(action)) {
+                    throw new Error('Select stock items and a valid action.');
+                }
+                const { error } = await supabase.rpc('bulk_update_food_stock', {
+                    p_items: items, p_action: action
+                });
+                if (error) throw error;
+                resolve();
+            } catch (error) {
+                reject(toStockError(error, 'Could not update the selected stock.'));
+            }
+        });
+
         document.addEventListener('cakes-stock:reconcile', async event => {
             const { item, resolve, reject } = event.detail ?? {};
             if (typeof resolve !== 'function' || typeof reject !== 'function') return;

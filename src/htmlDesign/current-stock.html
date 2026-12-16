@@ -210,6 +210,23 @@
             background: #fff;
             box-shadow: 0 4px 16px rgba(0,0,0,0.08);
         }
+        .stock-card-media {
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+        .stock-select-label { display: flex; align-items: center; gap: 7px; margin-top: 8px; color: #1a6b3a; font-size: .8rem; cursor: pointer; }
+        .stock-select-label input { width: 20px; height: 20px; accent-color: #216b42; }
+        .stock-bulk {
+            position: fixed; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1000;
+            max-width: min(390px, calc(100vw - 32px)); padding: 12px; border-radius: 12px;
+            background: #fff; box-shadow: 0 4px 22px #0004; color: #1a3d2b;
+        }
+        .stock-bulk[hidden] { display: none; }
+        .stock-bulk p { margin: 0 0 8px; font-size: .85rem; }
+        .stock-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .stock-bulk button { padding: 8px 10px; border: 0; border-radius: 7px; background: #216b42; color: white; font: inherit; font-size: .8rem; cursor: pointer; }
+        .stock-bulk .stock-bulk-remove { background: #b42318; }
+        .stock-bulk button:disabled { opacity: .5; cursor: wait; }
         .stock-card.stock-age-green {
             box-shadow: 0 0 0 3px #2e8b57, 0 4px 16px rgba(0,0,0,0.08);
         }
@@ -925,6 +942,7 @@
         <div class="stock-toolbar">
             <p class="stock-status" id="stockStatus" role="status" aria-live="polite">Loading current stock…</p>
             <div class="stock-actions">
+                <button class="refresh-button" id="selectStock" type="button" hidden>Select items</button>
                 <button class="clear-button" id="clearStock" type="button" hidden>Clear food stock (0/10)</button>
                 <button class="refresh-button" id="refreshStock" type="button">Refresh stock</button>
             </div>
@@ -1000,7 +1018,16 @@
         <section class="stock-grid" id="stockGrid" aria-label="Current available stock"></section>
     </main>
 
-    <script type="module" src="./catalog-manager.js?v=food-materials-20261215"></script>
+    <aside class="stock-bulk" id="stockBulk" aria-label="Selected stock actions" hidden>
+        <p id="stockBulkCount" role="status" aria-live="polite"></p>
+        <div class="stock-bulk-actions">
+            <button type="button" class="stock-bulk-remove" id="bulkRemove">Remove selected</button>
+            <button type="button" id="bulkMissing">Move to Missing Items</button>
+            <button type="button" id="bulkCancel">Cancel</button>
+        </div>
+    </aside>
+
+    <script type="module" src="./catalog-manager.js?v=stock-bulk-20261216"></script>
     <script type="module" src="./profile-menu.js?v=materials-stock-20261215"></script>
     <script src="./whatsapp-report-settings.js"></script>
     <script>
@@ -1013,6 +1040,12 @@
             const adminHelp = document.getElementById('stockAdminHelp');
             const searchInput = document.getElementById('stockSearch');
             const stockGrid = document.getElementById('stockGrid');
+            const selectStockButton = document.getElementById('selectStock');
+            const bulkPanel = document.getElementById('stockBulk');
+            const bulkCount = document.getElementById('stockBulkCount');
+            const bulkRemove = document.getElementById('bulkRemove');
+            const bulkMissing = document.getElementById('bulkMissing');
+            const bulkCancel = document.getElementById('bulkCancel');
             const stockAgeSummary = document.getElementById('stockAgeSummary');
             const stockAvailableQuantity = document.getElementById('stockAvailableQuantity');
             const stockCategoryChart = document.getElementById('stockCategoryChart');
@@ -1050,14 +1083,19 @@
             const temporarilyVisibleZeroStock = new Map();
             let canManageStock = false;
             let clearClickCount = 0;
+            let selectingStock = false;
+            let bulkBusy = false;
+            const selectedStock = new Set();
 
             function requestStockAction(action, detail = {}) {
                 return new Promise((resolve, reject) => {
                     const timeout = window.setTimeout(() => {
-                        reject(new Error(action === 'move-lot-to-missing'
-                            ? 'The stock service did not respond. The move may have completed; check Current Stock and Missing Items before retrying.'
-                            : 'Stock service did not respond. Refresh the page and try again.'));
-                    }, 15000);
+                        reject(new Error(action === 'bulk-update'
+                            ? 'The stock service did not respond. The action may have completed; check Current Stock and Missing Items before retrying.'
+                            : action === 'move-lot-to-missing'
+                                ? 'The stock service did not respond. The move may have completed; check Current Stock and Missing Items before retrying.'
+                                : 'Stock service did not respond. Refresh the page and try again.'));
+                    }, action === 'bulk-update' ? 60000 : 15000);
                     document.dispatchEvent(new CustomEvent(`cakes-stock:${action}`, {
                         detail: {
                             ...detail,
@@ -2228,6 +2266,62 @@
                 }
             }
 
+            function updateBulkControls() {
+                bulkPanel.hidden = !selectingStock || !canManageStock;
+                bulkCount.textContent = `${selectedStock.size} item${selectedStock.size === 1 ? '' : 's'} selected (including hidden items). Entire quantities will be used.`;
+                bulkRemove.disabled = bulkBusy || !selectedStock.size;
+                bulkMissing.disabled = bulkBusy || !selectedStock.size;
+                bulkCancel.disabled = bulkBusy;
+                selectStockButton.disabled = bulkBusy;
+                stockGrid.querySelectorAll('.stock-select-label input').forEach(input => { input.disabled = bulkBusy; });
+            }
+
+            function endStockSelection() {
+                if (bulkBusy) return;
+                selectingStock = false;
+                selectedStock.clear();
+                renderStock();
+            }
+
+            function beginStockSelection(productKey) {
+                if (!canManageStock || bulkBusy) return;
+                selectingStock = true;
+                if (productKey) selectedStock.add(productKey);
+                renderStock();
+            }
+
+            async function bulkUpdateStock(action) {
+                if (bulkBusy || !canManageStock || !selectedStock.size) return;
+                const items = stockItems.filter(item => selectedStock.has(item.product_key) && Number(item.quantity) > 0)
+                    .map(item => ({ productKey: item.product_key, quantity: Number(item.quantity) }));
+                if (items.length !== selectedStock.size) {
+                    status.classList.add('error');
+                    status.textContent = 'Stock has changed. Refresh and select the items again.';
+                    return;
+                }
+                const verb = action === 'missing' ? 'move to Missing Items' : 'remove';
+                if (!window.confirm(`${verb === 'remove' ? 'Remove' : 'Move'} the entire quantity of ${items.length} selected item${items.length === 1 ? '' : 's'}${action === 'missing' ? ' to Missing Items' : ' from current stock'}? This cannot be undone.`)) return;
+                bulkBusy = true;
+                updateBulkControls();
+                status.classList.remove('error');
+                status.textContent = `Updating ${items.length} selected items…`;
+                try {
+                    await requestStockAction('bulk-update', { items, action });
+                    selectedStock.clear();
+                    selectingStock = false;
+                    await loadStock(`${items.length} selected item${items.length === 1 ? '' : 's'} ${action === 'missing' ? 'moved to Missing Items' : 'removed from current stock'}.`);
+                } catch (error) {
+                    selectedStock.clear();
+                    selectingStock = false;
+                    await loadStock();
+                    status.classList.add('error');
+                    status.textContent = error instanceof Error ? error.message : 'Could not update the selected stock.';
+                } finally {
+                    bulkBusy = false;
+                    updateBulkControls();
+                }
+            }
+
             function renderStock() {
                 const query = searchInput.value.trim().toLocaleLowerCase();
                 const availableItems = stockItems.filter(item =>
@@ -2240,6 +2334,7 @@
                         || first.product_key.localeCompare(second.product_key)
                     );
                 stockGrid.replaceChildren();
+                updateBulkControls();
 
                 if (!visibleItems.length) {
                     const empty = document.createElement('p');
@@ -2255,6 +2350,27 @@
                 visibleItems.forEach(item => {
                     const card = document.createElement('article');
                     card.className = 'stock-card';
+                    let holdTimer;
+                    let holdStart;
+                    card.addEventListener('pointerdown', event => {
+                        if (!canManageStock || selectingStock || bulkBusy || event.button !== 0
+                            || Number(item.quantity) <= 0
+                            || (event.target.closest('button, input, select, summary, a') && !event.target.closest('.stock-card-preview'))) return;
+                        holdStart = { x: event.clientX, y: event.clientY };
+                        holdTimer = window.setTimeout(() => beginStockSelection(item.product_key), 2200);
+                    });
+                    card.addEventListener('pointermove', event => {
+                        if (holdStart && Math.hypot(event.clientX - holdStart.x, event.clientY - holdStart.y) > 10) {
+                            window.clearTimeout(holdTimer);
+                            holdStart = null;
+                        }
+                    });
+                    ['pointerup', 'pointercancel', 'pointerleave'].forEach(type =>
+                        card.addEventListener(type, () => { window.clearTimeout(holdTimer); holdStart = null; })
+                    );
+                    card.addEventListener('contextmenu', event => {
+                        if (holdStart) event.preventDefault();
+                    });
                     const media = document.createElement('div');
                     media.className = 'stock-card-media';
                     media.dataset.productKey = item.product_key;
@@ -2377,10 +2493,36 @@
                         previewButton.setAttribute('aria-expanded', String(details.open));
                     });
                     previewButton.addEventListener('click', () => {
+                        if (selectingStock) {
+                            if (!bulkBusy && Number(item.quantity) > 0) {
+                                if (selectedStock.has(item.product_key)) selectedStock.delete(item.product_key);
+                                else selectedStock.add(item.product_key);
+                                const checkbox = card.querySelector('.stock-select-label input');
+                                if (checkbox) checkbox.checked = selectedStock.has(item.product_key);
+                                updateBulkControls();
+                            }
+                            return;
+                        }
                         details.open = true;
                         details.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                     });
                     info.append(titleRow);
+                    if (selectingStock && Number(item.quantity) > 0) {
+                        const label = document.createElement('label');
+                        label.className = 'stock-select-label';
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.checked = selectedStock.has(item.product_key);
+                        checkbox.disabled = bulkBusy;
+                        checkbox.setAttribute('aria-label', `Select ${item.name}`);
+                        checkbox.addEventListener('change', () => {
+                            if (checkbox.checked) selectedStock.add(item.product_key);
+                            else selectedStock.delete(item.product_key);
+                            updateBulkControls();
+                        });
+                        label.append(checkbox, document.createTextNode('Select item'));
+                        info.append(label);
+                    }
                     if (editor) info.append(editor);
                     info.append(details);
                     card.append(info);
@@ -2399,6 +2541,8 @@
                     const stockData = await requestStockAction('load');
                     stockItems = stockData.items;
                     stockLots = stockData.lots;
+                    const availableKeys = new Set(stockItems.filter(item => Number(item.quantity) > 0).map(item => item.product_key));
+                    for (const key of selectedStock) if (!availableKeys.has(key)) selectedStock.delete(key);
                     shareStockReportButton.disabled = false;
                     shareStockSnapshotButton.disabled = false;
                     const availableItems = stockItems.filter(item => Number(item.quantity) > 0);
@@ -2424,11 +2568,17 @@
                     const hasAccess = await requestStockAction('access');
                     canManageStock = hasAccess;
                     clearButton.hidden = !hasAccess;
+                    selectStockButton.hidden = !hasAccess;
+                    if (!hasAccess) { selectingStock = false; selectedStock.clear(); }
                     adminHelp.hidden = hasAccess;
                     renderStock();
                 } catch (error) {
                     canManageStock = false;
                     clearButton.hidden = true;
+                    selectStockButton.hidden = true;
+                    selectingStock = false;
+                    selectedStock.clear();
+                    renderStock();
                     adminHelp.hidden = false;
                     status.classList.add('error');
                     status.textContent = error instanceof Error ? error.message : 'Could not verify admin access.';
@@ -2465,6 +2615,10 @@
             }
 
             refreshButton.addEventListener('click', loadStock);
+            selectStockButton.addEventListener('click', () => beginStockSelection());
+            bulkCancel.addEventListener('click', endStockSelection);
+            bulkRemove.addEventListener('click', () => bulkUpdateStock('remove'));
+            bulkMissing.addEventListener('click', () => bulkUpdateStock('missing'));
             clearButton.addEventListener('click', clearStock);
             shareStockReportButton.addEventListener('click', () => {
                 const whatsappUrl = new URL(`https://wa.me/${WHATSAPP_REPORT_NUMBER}`);

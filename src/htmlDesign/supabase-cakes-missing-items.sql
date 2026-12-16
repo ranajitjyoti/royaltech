@@ -137,4 +137,74 @@ $$;
 revoke all on function public.move_cakes_stock_lot_to_missing(uuid, numeric) from public, anon;
 grant execute on function public.move_cakes_stock_lot_to_missing(uuid, numeric) to authenticated;
 
+-- Run after supabase-materials-stock.sql so food and materials remain separate.
+create or replace function public.bulk_update_food_stock(p_items jsonb, p_action text)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+    item jsonb;
+    stock_row public.cakes_current_stock%rowtype;
+    lot record;
+    lot_total numeric;
+begin
+    if lower(coalesce(auth.jwt() ->> 'email', '')) not in ('ranojitjyoti@gmail.com', 'connect@deeplinkdata.com') then
+        raise exception 'Only an authorized admin can update food stock.';
+    end if;
+    if p_action is null or p_action not in ('remove', 'missing')
+       or p_items is null or jsonb_typeof(p_items) <> 'array' then
+        raise exception 'Choose a valid stock action and items.';
+    end if;
+    if jsonb_array_length(p_items) = 0 or exists (
+        select 1 from jsonb_array_elements(p_items) as input(value)
+        group by value ->> 'productKey' having count(*) > 1
+    ) then
+        raise exception 'Select at least one item without duplicate stock keys.';
+    end if;
+
+    for item in
+        select value from jsonb_array_elements(p_items) as input(value)
+        order by value ->> 'productKey'
+    loop
+        if jsonb_typeof(item) is distinct from 'object'
+           or jsonb_typeof(item -> 'productKey') is distinct from 'string'
+           or nullif(trim(item ->> 'productKey'), '') is null
+           or jsonb_typeof(item -> 'quantity') is distinct from 'number' then
+            raise exception 'Invalid stock selection. Refresh and try again.';
+        end if;
+        select * into stock_row from public.cakes_current_stock
+        where product_key = item ->> 'productKey' for update;
+        if not found or stock_row.quantity <= 0 or stock_row.quantity <> (item ->> 'quantity')::numeric then
+            raise exception 'Stock has changed. Refresh and select the items again.';
+        end if;
+        if (stock_row.category = '🎁 Non-Food Items and Packaging' and stock_row.product_key <> 'order-cakes:ketchup:0')
+           or exists (select 1 from public.get_public_materials_stock() as material
+                      where material.product_key = stock_row.product_key) then
+            raise exception 'Materials cannot be updated from Current Food Stock.';
+        end if;
+        select coalesce(sum(quantity), 0) into lot_total
+        from public.cakes_current_stock_lots where product_key = stock_row.product_key;
+        if lot_total <> stock_row.quantity then
+            raise exception 'Stock age history does not match the current quantity. Refresh and try again.';
+        end if;
+        perform set_config('app.stock_reason', 'removed', true);
+        for lot in
+            select lot_id, quantity from public.cakes_current_stock_lots
+            where product_key = stock_row.product_key order by received_at, lot_id
+        loop
+            if p_action = 'missing' then
+                perform public.move_cakes_stock_lot_to_missing(lot.lot_id, lot.quantity);
+            else
+                perform public.remove_cakes_current_stock_lot(lot.lot_id);
+            end if;
+        end loop;
+    end loop;
+end;
+$$;
+
+revoke all on function public.bulk_update_food_stock(jsonb, text) from public, anon, authenticated;
+grant execute on function public.bulk_update_food_stock(jsonb, text) to authenticated;
+
 notify pgrst, 'reload schema';

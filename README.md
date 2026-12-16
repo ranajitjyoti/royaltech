@@ -41,10 +41,17 @@ database and are managed on the materials page.
 ## Move current stock to Missing Items
 
 Run `src/htmlDesign/supabase-cakes-missing-items.sql` in the Supabase SQL Editor
-after `supabase-cakes-current-stock.sql`. In Current Stock, open a product's
+after `supabase-cakes-current-stock.sql` and `supabase-materials-stock.sql`.
+In Current Stock, open a product's
 lot and choose **Move to Missing Items**, then confirm the quantity. The move
 atomically reduces that lot and records the missing items; it is not counted as
 a sale. Missing Items records the date of the move.
+
+Admins can also hold a stock card for about two seconds (or choose **Select
+items**) to select multiple products. The floating actions remove or move the
+entire quantity of every selected product, including selections hidden by a
+filter. The operation is atomic and refuses stale quantities; refresh and
+select again if stock changed.
 
 ## Import food stock from a delivery PDF
 
