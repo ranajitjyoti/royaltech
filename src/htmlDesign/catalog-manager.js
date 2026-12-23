@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
-import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=order-items-20261223';
+import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=order-fruit-20261224';
 import { getProductRecords, normalizeName } from './catalog-records.mjs';
 import { foodStockView } from './materials-stock.mjs?v=stock-cart-20261215';
 

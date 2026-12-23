@@ -43,7 +43,23 @@ as $$
            'order-cakes:knife:0',
            'order-cakes:anniversary%20tag:0',
            'order-cakes:happy%20birthday%20tag:0',
-           'order-cakes:27%C3%9724%20carry:0'
+           'order-cakes:27%C3%9724%20carry:0',
+           'order-cakes:18%C3%9721%20carry:0',
+           'order-cakes:12%C3%9712%20cake%20box:0',
+           'order-cakes:6%C3%976%C3%974%20box:0',
+           'order-cakes:10%C3%9710%20cake%20box:0',
+           'order-cakes:birthday%20candle:0',
+           'order-cakes:numbering%20candle:0',
+           'order-cakes:small%20envelope:0',
+           'order-cakes:sparkle%20medium:0',
+           'order-cakes:party%20poppers%20(big):0',
+           'order-cakes:party%20poppers%20(medium):0',
+           'order-cakes:party%20poppers%20(small):0',
+           'order-cakes:birthday%20tag:0',
+           'order-cakes:birthday%20cap:0',
+           'order-cakes:4.5%C3%974.5%C3%973%20box:0',
+           'order-cakes:14%C3%9713%20carry:0',
+           'order-cakes:7%C3%975%C3%973%20box:0'
        ]::text[]))));
 $$;
 

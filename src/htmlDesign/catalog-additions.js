@@ -22,7 +22,66 @@ const GROUPS = [
             ['Pinata Heart Cake', 'Regular', 280],
             ['Mango Malai Cake', 'Junior', 280],
             ['Mango Malai Cake', 'Regular', 400],
-            ['Strawberry Bento', 'Large', 170]
+            ['Strawberry Bento', 'Large', 170],
+            ['Chocolate Cake Veg', 'Large', 640, 'order-cakes'],
+            ['Chocolate Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Black Forest Cake Veg', 'Large', 640, 'order-cakes'],
+            ['White Forest Cake Veg', 'Large', 640, 'order-cakes'],
+            ['White Forest Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Dual Forest Cake Veg', 'Large', 600, 'order-cakes'],
+            ['Dual Forest Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Red Velvet Cake Veg', 'Large', 710, 'order-cakes'],
+            ['Red Velvet Cake Veg', 'Jumbo', 950, 'order-cakes'],
+            ['Choco Chip Cake Veg', 'Large', 640, 'order-cakes'],
+            ['Choco Chip Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Rasmalai Cake Veg', 'Large', 640, 'order-cakes'],
+            ['Rasmalai Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Pinata Ball Cake Veg', 'Jumbo', 550, 'order-cakes'],
+            ['Pinata Heart Cake Veg', 'Jumbo', 550, 'order-cakes'],
+            ['Mango Malai Cake Veg', 'Large', 600, 'order-cakes'],
+            ['Mango Malai Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Pistachio Cake Veg', 'Regular', 450, 'order-cakes'],
+            ['Pistachio Cake Veg', 'Large', 680, 'order-cakes'],
+            ['Pistachio Cake Veg', 'Jumbo', 900, 'order-cakes'],
+            ['Khowa Kheer Cake Veg', 'Regular', 450, 'order-cakes'],
+            ['Khowa Kheer Cake Veg', 'Large', 680, 'order-cakes'],
+            ['Khowa Kheer Cake Veg', 'Jumbo', 900, 'order-cakes'],
+            ['Choco Almond Cake Veg', 'Large', 640, 'order-cakes'],
+            ['Choco Almond Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Butterscotch Cake Veg', 'Large', 560, 'order-cakes'],
+            ['Butterscotch Cake Veg', 'Jumbo', 750, 'order-cakes'],
+            ['Chocolate Heart Cake Veg', 'Regular', 400, 'order-cakes'],
+            ['Black Forest Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Red Velvet Cake Heart Veg', 'Junior', 330, 'order-cakes'],
+            ['Red Velvet Cake Heart Veg', 'Regular', 480, 'order-cakes'],
+            ['Red Velvet Cake Heart Veg', 'Large', 710, 'order-cakes'],
+            ['Red Velvet Cake Heart Veg', 'Jumbo', 950, 'order-cakes'],
+            ['Butterscotch Cake Veg', 'Junior', 290, 'order-cakes'],
+            ['Strawberry Cake Veg', 'Junior', 280, 'order-cakes'],
+            ['Strawberry Cake Veg', 'Regular', 400, 'order-cakes'],
+            ['Strawberry Cake Veg', 'Large', 600, 'order-cakes'],
+            ['Strawberry Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Blueberry Cake Veg', 'Regular', 400, 'order-cakes'],
+            ['Blueberry Cake Veg', 'Large', 600, 'order-cakes'],
+            ['Blueberry Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Chocolate Heart Cake Veg', 'Large', 640, 'order-cakes'],
+            ['Chocolate Heart Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Pineapple Cake Veg', 'Junior', 280, 'order-cakes'],
+            ['Pineapple Cake Veg', 'Regular', 400, 'order-cakes'],
+            ['Pineapple Cake Veg', 'Large', 600, 'order-cakes'],
+            ['Pineapple Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Choco Vanilla Cake Veg', 'Junior', 280, 'order-cakes'],
+            ['Choco Vanilla Cake Veg', 'Regular', 400, 'order-cakes'],
+            ['Choco Vanilla Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Choco Truffle Cake Veg', 'Regular', 430, 'order-cakes'],
+            ['Choco Truffle Cake Veg', 'Large', 640, 'order-cakes'],
+            ['Choco Truffle Cake Veg', 'Jumbo', 850, 'order-cakes'],
+            ['Honey Almond Cake Veg', 'Junior', 280, 'order-cakes'],
+            ['Honey Almond Cake Veg', 'Regular', 400, 'order-cakes'],
+            ['Honey Almond Cake Veg', 'Large', 600, 'order-cakes'],
+            ['Honey Almond Cake Veg', 'Jumbo', 800, 'order-cakes'],
+            ['Blueberry Cake Veg', 'Junior', 280, 'order-cakes'],
+            ['Model Cake Veg', 'Regular', 450, 'order-cakes']
         ]
     },
     {
@@ -69,7 +128,51 @@ const GROUPS = [
             ['Choco Vanilla Cake', 'Large', 480, 'order-cakes'],
             ['Choco Vanilla Cake', 'Jumbo', 650, 'order-cakes'],
             ['Choco Truffle Cake', 'Large', 520, 'order-cakes'],
-            ['Choco Truffle Cake', 'Jumbo', 700, 'order-cakes']
+            ['Choco Truffle Cake', 'Jumbo', 700, 'order-cakes'],
+            ['Honey Almond', 'Large', 480, 'order-cakes'],
+            ['Honey Almond', 'Jumbo', 650, 'order-cakes'],
+            ['Milk Chocolate', 'Large', 530, 'order-cakes'],
+            ['Milk Chocolate', 'Jumbo', 700, 'order-cakes'],
+            ['Donut Chocolate Cake', 'Jumbo', 650, 'order-cakes'],
+            ['Donut Strawberry Cake', 'Jumbo', 650, 'order-cakes'],
+            ['Choco Splash Cake Non Veg', '', 425, 'order-cakes'],
+            ['Vanilla Havens Cake Non Veg', '', 400, 'order-cakes'],
+            ['Vanilla Cake Non Veg', 'Regular', 640, 'order-cakes']
+        ]
+    },
+    {
+        id: 'other-cakes',
+        title: 'Other Cakes',
+        placement: 'after-cake-sections',
+        page: 'order-cakes',
+        items: [
+            ['Red Velvet Cake', 'Junior', 330],
+            ['Special Cake 3kg', '', 3000],
+            ['Special Cake 750 Gram', '', 550],
+            ['Doodh Malai Square Cake', '', 850],
+            ['Special Cake', '', 750],
+            ['Special Cake', '1.5 kg', 1200],
+            ['Special Cake A', '', 380],
+            ['Special Cake B', '', 1150],
+            ['Special Cake C', '', 1250],
+            ['Special Cake D', '', 1500],
+            ['Special Cake 9', '', 1875],
+            ['Special Cake 10', '', 1250],
+            ['Chocolate Model Cake', 'Junior', 310],
+            ['Pikachu Model Cake', '', 450],
+            ['Doremon Model Cake', '', 450],
+            ['Dog Model Cake', '', 450],
+            ['Smiley Model Cake', '', 450],
+            ['Fancy Model Cake', '', 450],
+            ['Panda Cake', '', 450],
+            ['Lion Cake', '', 450],
+            ['Special Cake 11', '', 1600],
+            ['Special Cake 12', '', 1250],
+            ['Special Cake G', '', 200],
+            ['Nalen Gurer Cake', '400 g', 275],
+            ['Chocolate Cake', '400 g', 400],
+            ['Christmas Tree Cake', '', 400],
+            ['Christmas Special Bento Cake', '', 175]
         ]
     },
     {
@@ -80,7 +183,30 @@ const GROUPS = [
             ['Slice Cake', '', 20],
             ['Cupcakes', '', 15],
             ['Tea Cup', '', 10],
-            ['Water Bottle', '', 10]
+            ['Water Bottle', '', 10],
+            ['Fruit Slice Cake', '', 20, 'order-cakes'],
+            ['Marble Slice Cake', '', 20, 'order-cakes'],
+            ['Chocolate Slice Cake', '', 20, 'order-cakes'],
+            ['Honey Almond Cookies', '', 40, 'order-cakes'],
+            ['Methi Khari', '', 45, 'order-cakes'],
+            ['Masala Khari', '', 45, 'order-cakes'],
+            ['Dil Khari', '', 45, 'order-cakes'],
+            ['Rich Fruit Cake', '', 235, 'order-cakes'],
+            ['Rich Fruit Cake', '250 g', 150, 'order-cakes'],
+            ['Darun Rich Plum Cake', '400 g', 350, 'order-cakes'],
+            ['Classic Fruit Cake', '250 g', 130, 'order-cakes'],
+            ['Classic Fruit Cake', '400 g', 200, 'order-cakes'],
+            ['Eggless Fruit Cake', '400 g', 300, 'order-cakes'],
+            ['Fruit Cake with Egg', '350 g', 300, 'order-cakes']
+        ]
+    },
+    {
+        id: 'other-products',
+        title: 'Other Products',
+        placement: 'after-cake-sections',
+        page: 'order-cakes',
+        items: [
+            ['Bhaifota Special Combo', '', 120]
         ]
     },
     {
@@ -107,7 +233,11 @@ const GROUPS = [
             ['Rasmalai Pastry', '', 45],
             ['Fantasy Coffee Pastry', '', 35],
             ['Cream Roll', '', 20],
-            ['Cream Roll Jumbo', '', 35]
+            ['Cream Roll Jumbo', '', 35],
+            ['Chocolate Doughnut', '', 45, 'order-cakes'],
+            ['Strawberry Doughnut', '', 45, 'order-cakes'],
+            ['Pistachio Swiss Roll', '', 65, 'order-cakes'],
+            ['Bhai Phota Pastry', '', 45, 'order-cakes']
         ]
     },
     {
@@ -149,7 +279,13 @@ const GROUPS = [
             ['Special Hot Dog', '', 65],
             ['Turkish Bread Kebab', '', 35],
             ['Misti Dahi', '', 40],
-            ['Chicken Cheese Bread Roll', '', 35, 'order-cakes']
+            ['Chicken Cheese Bread Roll', '', 35, 'order-cakes'],
+            ['Chicken Hot Dog', '', 65, 'order-cakes'],
+            ['Corn Cheese Loaf', '', 30, 'order-cakes'],
+            ['Pitha Bread', '', 5, 'order-cakes'],
+            ['Bread 1 Pound', '', 40, 'order-cakes'],
+            ['Bread Half Pound', '', 20, 'order-cakes'],
+            ['Milk Bread', '350 g', 40, 'order-cakes']
         ]
     },
     {
@@ -185,7 +321,8 @@ const GROUPS = [
             ['Choco Muffin', '', 25],
             ['Venilla Muffin', '', 25],
             ['Dark Chocolet Muffin', '', 30],
-            ['Brownie', '', 45]
+            ['Brownie', '', 45],
+            ['Brownie Mini', '', 30, 'order-cakes']
         ]
     },
     {
@@ -196,13 +333,35 @@ const GROUPS = [
             ['Dark Chocolate Mousse', '', 50],
             ['Chocolate Mousse', '', 45],
             ['Red Velvet Mousse', '', 40],
-            ['Strawberry Mousse', '', 45]
+            ['Strawberry Mousse', '', 45],
+            ['Gulab Rabri Mousse', '', 65, 'order-cakes']
         ]
     }
 ];
 
 const IMAGE_DIR = '../../image/cakes/';
 const PRODUCT_IMAGE_HINTS = [
+    ['party poppers', 'product-placeholder.svg'],
+    ['birthday cap', 'product-placeholder.svg'],
+    ['panda cake', 'product-placeholder.svg'],
+    ['lion cake', 'product-placeholder.svg'],
+    ['honey almond cookies', 'product-placeholder.svg'],
+    ['khari', 'product-placeholder.svg'],
+    ['fruit cake', 'product-placeholder.svg'],
+    ['plum cake', 'product-placeholder.svg'],
+    ['nalen gurer cake', 'product-placeholder.svg'],
+    ['christmas tree cake', 'product-placeholder.svg'],
+    ['christmas special bento', 'product-placeholder.svg'],
+    ['milk bread', 'product-placeholder.svg'],
+    ['model cake', 'product-placeholder.svg'],
+    ['special cake', 'product-placeholder.svg'],
+    ['doodh malai square', 'product-placeholder.svg'],
+    ['bhaifota special combo', 'product-placeholder.svg'],
+    ['corn cheese loaf', 'product-placeholder.svg'],
+    ['pitha bread', 'product-placeholder.svg'],
+    ['bread 1 pound', 'product-placeholder.svg'],
+    ['bread half pound', 'product-placeholder.svg'],
+    ['gulab rabri mousse', 'product-placeholder.svg'],
     ['water bottle', 'water bottles.jpeg'],
     ['tea cup', 'tea cup.jpeg'],
     ['cupcake', 'cupcakes.jpeg'],
@@ -563,6 +722,7 @@ export function installCatalogAdditions(root, pageId) {
     const grids = new Map();
     let cakeSectionAnchor;
     for (const group of GROUPS) {
+        if (group.page && group.page !== pageId) continue;
         if (['snacks', 'savouries', 'muffins', 'mousse'].includes(group.id) && !findSection(root, group)) {
             throw new Error(`Could not find the existing category for ${group.title}.`);
         }
@@ -581,6 +741,7 @@ export function installCatalogAdditions(root, pageId) {
     }
 
     for (const group of GROUPS) {
+        if (group.page && group.page !== pageId) continue;
         const targetSection = grids.get(group.id).closest('.gallery-section');
         const candidates = getSearchSections(root, group, targetSection)
             .flatMap(section => [...section.querySelectorAll('.cake-card')])
