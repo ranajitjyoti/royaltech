@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
-import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=challan-import-20261211';
+import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=order-items-20261223';
 import { getProductRecords, normalizeName } from './catalog-records.mjs';
 import { foodStockView } from './materials-stock.mjs?v=stock-cart-20261215';
 
@@ -541,8 +541,8 @@ function updateCustomerOrderAvailability(acceptingOrders, message) {
 async function applyCustomerCatalog() {
     const isMaterialsView = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html')
         && new URLSearchParams(location.search).get('view') === 'materials';
-    if (!isMaterialsView) installCatalogAdditions(document);
     const pageId = location.pathname.toLocaleLowerCase().endsWith('/order-cakes.html') ? 'order-cakes' : 'cakes';
+    if (!isMaterialsView) installCatalogAdditions(document, pageId);
     const controlsShopAvailability = pageId === 'cakes';
     const root = document.documentElement;
     root.dataset.orderAvailability = controlsShopAvailability ? 'checking' : 'open';
@@ -1479,7 +1479,7 @@ async function startAdmin() {
             const res = await fetch(pageUrl);
             if (!res.ok) throw new Error(`Could not load ${page.file} (HTTP ${res.status}).`);
             const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-            installCatalogAdditions(doc);
+            installCatalogAdditions(doc, page.id);
             pageRecords[page.id] = getProductRecords(doc, page.id);
             pageSections[page.id] = [...doc.querySelectorAll('.gallery-section .group-header h2')]
                 .map(heading => heading.textContent.trim());

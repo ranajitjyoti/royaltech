@@ -54,7 +54,22 @@ const GROUPS = [
             ['Milk Chocolate', 'Regular', 350],
             ['Mango Bento', 'Large', 150],
             ['Choco Bento', 'Large', 150],
-            ['Vanilla Bento', 'Large', 150]
+            ['Vanilla Bento', 'Large', 150],
+            ['Butterscotch Cake', 'Large', 460, 'order-cakes'],
+            ['Butterscotch Cake', 'Jumbo', 620, 'order-cakes'],
+            ['Strawberry Cake', 'Jumbo', 620, 'order-cakes'],
+            ['Blueberry Cake', 'Large', 550, 'order-cakes'],
+            ['Blueberry Cake', 'Jumbo', 740, 'order-cakes'],
+            ['Chocolate Heart', 'Large', 520, 'order-cakes'],
+            ['Chocolate Heart', 'Jumbo', 700, 'order-cakes'],
+            ['Pineapple Cake', 'Regular', 310, 'order-cakes'],
+            ['Pineapple Cake', 'Jumbo', 620, 'order-cakes'],
+            ['Black Forest Cake', 'Regular', 330, 'order-cakes'],
+            ['Black Forest Cake', 'Jumbo', 650, 'order-cakes'],
+            ['Choco Vanilla Cake', 'Large', 480, 'order-cakes'],
+            ['Choco Vanilla Cake', 'Jumbo', 650, 'order-cakes'],
+            ['Choco Truffle Cake', 'Large', 520, 'order-cakes'],
+            ['Choco Truffle Cake', 'Jumbo', 700, 'order-cakes']
         ]
     },
     {
@@ -133,7 +148,8 @@ const GROUPS = [
             ['Chicken Parcel', '', 35],
             ['Special Hot Dog', '', 65],
             ['Turkish Bread Kebab', '', 35],
-            ['Misti Dahi', '', 40]
+            ['Misti Dahi', '', 40],
+            ['Chicken Cheese Bread Roll', '', 35, 'order-cakes']
         ]
     },
     {
@@ -312,6 +328,7 @@ const PRODUCT_IMAGE_HINTS = [
     ['chicken kebab', 'Chicken Kebab.jpeg'],
     ['turkish', 'Turkish Bread Kebab.jpeg'],
     ['chicken spring roll', 'spring roll paneer spring roll egg spring roll chicken.PNG'],
+    ['chicken cheese bread roll', 'spring roll paneer spring roll egg spring roll chicken.PNG'],
     ['egg spring roll', 'spring roll paneer spring roll egg spring roll chicken.PNG'],
     ['paneer spring', 'spring roll paneer spring roll egg spring roll chicken.PNG'],
     ['chicken drump', 'Chicken Drump Stick.PNG'],
@@ -526,7 +543,7 @@ function installGroup(root, group, referenceSections) {
     return section.querySelector('.gallery-grid');
 }
 
-export function installCatalogAdditions(root) {
+export function installCatalogAdditions(root, pageId) {
     if (root.documentElement?.dataset.catalogAdditionsInstalled || root.dataset?.catalogAdditionsInstalled) return;
     const referenceSections = {
         cakes: [...root.querySelectorAll('.gallery-section')].find(section =>
@@ -570,6 +587,7 @@ export function installCatalogAdditions(root) {
             .filter(card => !card.dataset.catalogAddition);
 
         for (const product of group.items) {
+            if (product[3] && product[3] !== pageId) continue;
             const [, , price] = product;
             const names = productNames(group, product).map(normalizeProductName);
             const matched = candidates.find(card => {
