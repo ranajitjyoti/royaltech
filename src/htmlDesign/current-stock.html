@@ -951,6 +951,7 @@
             Updating or clearing food stock requires an authorized admin sign-in.
             <a href="./order-cakes.html?v=missing-items-20261208" target="_blank" rel="noopener">Sign in on Order Cakes</a>, then return here.
         </p>
+        <p class="stock-admin-help">Open an item's More section to set its shelf life in days. The default is 3 days; changes apply to all its stock lots.</p>
         <section class="stock-age-overview" aria-label="Total current stock">
             <h2>Total current stock</h2>
             <div class="stock-overview-grid">
@@ -1007,7 +1008,7 @@
                 </button>
                 <button class="stock-age-filter-button" type="button" data-age-filter="day3" aria-pressed="false">
                     <span class="stock-age-filter-dot" aria-hidden="true"></span>
-                    Day 3 <span class="stock-age-filter-count" data-age-filter-count="day3">0</span>
+                    Day 3+ <span class="stock-age-filter-count" data-age-filter-count="day3">0</span>
                 </button>
                 <button class="stock-age-filter-button" type="button" data-age-filter="expired" aria-pressed="false">
                     <span class="stock-age-filter-dot" aria-hidden="true"></span>
@@ -1027,13 +1028,13 @@
         </div>
     </aside>
 
-    <script type="module" src="./catalog-manager.js?v=stock-bulk-20261216"></script>
+    <script type="module" src="./catalog-manager.js?v=shelf-life-20261224"></script>
     <script type="module" src="./profile-menu.js?v=profile-direct-20261216"></script>
     <script src="./whatsapp-report-settings.js"></script>
-    <script>
+    <script type="module">
+        import { stockAge } from './stock-expiry.mjs';
         document.addEventListener('DOMContentLoaded', function () {
             const DAY_MS = 24 * 60 * 60 * 1000;
-            const SHELF_LIFE_MS = 3 * DAY_MS;
             const status = document.getElementById('stockStatus');
             const refreshButton = document.getElementById('refreshStock');
             const clearButton = document.getElementById('clearStock');
@@ -1058,13 +1059,13 @@
                 { id: 'all', label: 'All' },
                 { id: 'day1', label: 'Day 1' },
                 { id: 'day2', label: 'Day 2' },
-                { id: 'day3', label: 'Day 3' },
+                { id: 'day3', label: 'Day 3+' },
                 { id: 'expired', label: 'Expired' }
             ];
             const STOCK_AGE_BUCKETS = [
                 { id: 'day1', label: 'Day 1', emoji: '🟢', color: '#2e8b57' },
                 { id: 'day2', label: 'Day 2', emoji: '🟡', color: '#d6bd18' },
-                { id: 'day3', label: 'Day 3', emoji: '🟠', color: '#f4a261' },
+                { id: 'day3', label: 'Day 3+', emoji: '🟠', color: '#f4a261' },
                 { id: 'expired', label: 'Expired', emoji: '🔴', color: '#b42318' }
             ];
             const UNKNOWN_AGE_BUCKET = {
@@ -1179,17 +1180,12 @@
                 return snake;
             }
 
-            function getStockItemAgeDetails(receivedAt, now) {
-                const addedAt = Date.parse(receivedAt);
-                if (!Number.isFinite(addedAt)) return null;
-
-                const ageMs = Math.max(0, now - addedAt);
-                const expired = ageMs >= SHELF_LIFE_MS;
+            function getStockItemAgeDetails(receivedAt, shelfLifeDays, now) {
+                const age = stockAge(receivedAt, Number(shelfLifeDays), now);
+                if (!age) return null;
                 return {
-                    ageMs,
-                    dayClass: expired ? 4 : Math.floor(ageMs / DAY_MS),
-                    expired,
-                    remainingMs: Math.max(0, SHELF_LIFE_MS - ageMs)
+                    ...age,
+                    dayClass: age.expired ? 4 : Math.floor(age.ageMs / DAY_MS)
                 };
             }
 
@@ -1205,7 +1201,7 @@
                 stockLots.forEach(lot => {
                     const quantity = Number(lot.quantity);
                     if (!Number.isFinite(quantity) || quantity <= 0) return;
-                    const ageDetails = getStockItemAgeDetails(lot.received_at, now);
+                    const ageDetails = getStockItemAgeDetails(lot.received_at, lot.shelf_life_days, now);
                     if (!ageDetails) return;
 
                     ageTierByProduct.set(
@@ -1233,7 +1229,7 @@
                     if (!Number.isFinite(quantity) || quantity <= 0) return;
                     lotQuantity += quantity;
 
-                    const ageDetails = getStockItemAgeDetails(lot.received_at, now);
+                    const ageDetails = getStockItemAgeDetails(lot.received_at, lot.shelf_life_days, now);
                     if (!ageDetails) {
                         unknownAgeQuantity += quantity;
                         return;
@@ -1336,7 +1332,7 @@
                 stockLots.forEach(lot => {
                     const quantity = Number(lot.quantity);
                     if (!Number.isFinite(quantity) || quantity <= 0) return;
-                    const ageDetails = getStockItemAgeDetails(lot.received_at, now);
+                    const ageDetails = getStockItemAgeDetails(lot.received_at, lot.shelf_life_days, now);
                     const ageBucketId = ageDetails
                         ? STOCK_AGE_BUCKETS[getStockAgeTier(ageDetails)].id
                         : UNKNOWN_AGE_BUCKET.id;
@@ -1601,7 +1597,7 @@
                     const quantity = Number(lotElement.dataset.lotQuantity);
                     const statusElement = lotElement.querySelector('.stock-lot-state');
                     const productKey = lotElement.closest('.stock-lots')?.dataset.productKey;
-                    const ageDetails = getStockItemAgeDetails(lotElement.dataset.lotReceivedAt, now);
+                    const ageDetails = getStockItemAgeDetails(lotElement.dataset.lotReceivedAt, lotElement.dataset.shelfLifeDays, now);
                     if (!ageDetails || !Number.isFinite(quantity) || quantity <= 0) {
                         statusElement.textContent = 'Age unavailable';
                         freshProducts.add(productKey);
@@ -1610,7 +1606,7 @@
                     let label;
 
                     if (ageDetails.expired) {
-                        label = `EXPIRED ${formatDuration(ageDetails.ageMs - SHELF_LIFE_MS)} ago`;
+                        label = `EXPIRED ${formatDuration(ageDetails.ageMs - ageDetails.shelfLifeMs)} ago`;
                     } else {
                         label = ageDetails.dayClass === 0
                             ? `Fresh · ${formatDuration(ageDetails.remainingMs)} until expiry`
@@ -1860,6 +1856,44 @@
                         decrease.disabled = false;
                         increase.disabled = false;
                         save.disabled = !Number.isFinite(quantity) || quantity < 0;
+                    }
+                });
+                return form;
+            }
+
+            function createShelfLifeEditor(item) {
+                if (!canManageStock) return null;
+                const form = document.createElement('form');
+                form.className = 'stock-manage-form';
+                const label = document.createElement('label');
+                label.textContent = 'Shelf life (days)';
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = '1';
+                input.max = '36500';
+                input.step = '1';
+                input.required = true;
+                input.value = String(item.shelf_life_days);
+                label.append(input);
+                const save = document.createElement('button');
+                save.type = 'submit';
+                save.textContent = 'Save shelf life';
+                form.append(label, save);
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    if (!input.reportValidity()) return;
+                    save.disabled = true;
+                    try {
+                        await requestStockAction('set-shelf-life', {
+                            productKey: item.product_key,
+                            days: Number(input.value)
+                        });
+                        await loadStock(`${item.name} shelf life saved.`);
+                    } catch (error) {
+                        status.classList.add('error');
+                        status.textContent = error instanceof Error ? error.message : 'Could not save shelf life.';
+                    } finally {
+                        save.disabled = false;
                     }
                 });
                 return form;
@@ -2437,6 +2471,7 @@
                             const lotElement = document.createElement('div');
                             lotElement.className = 'stock-lot';
                             lotElement.dataset.lotReceivedAt = lot.received_at;
+                            lotElement.dataset.shelfLifeDays = lot.shelf_life_days;
                             lotElement.dataset.lotQuantity = lot.quantity;
                             const line = document.createElement('div');
                             line.className = 'stock-lot-line';
@@ -2485,7 +2520,10 @@
                     }
                     const addLotEditor = createLotAddEditor(item);
                     if (addLotEditor) lotsContainer.append(addLotEditor);
-                    detailContent.append(price, lotsContainer, updated);
+                    detailContent.append(price);
+                    const shelfLifeEditor = createShelfLifeEditor(item);
+                    if (shelfLifeEditor) detailContent.append(shelfLifeEditor);
+                    detailContent.append(lotsContainer, updated);
                     const editor = createStockEditor(item);
                     details.append(more, detailContent);
                     details.addEventListener('toggle', () => {

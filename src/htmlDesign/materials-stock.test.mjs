@@ -36,6 +36,16 @@ test('distinguishes recorded zero from missing records and matches original name
     ]).map(({ quantity, recorded }) => ({ quantity, recorded })), [{ quantity: 0, recorded: true }]);
 });
 
+test('rejects renamed materials with two existing stock records rather than selecting one', () => {
+    const overrides = {
+        'new:order-cakes:old%20cup:123': { name: 'New cup', price: 1, category: MATERIALS_SECTION, available: true }
+    };
+    assert.throws(() => buildMaterialsStock([], overrides, [
+        { product_key: 'order-cakes:old%20cup', quantity: 1 },
+        { product_key: 'order-cakes:new%20cup', quantity: 1 }
+    ]), /Multiple stock records/);
+});
+
 test('builds safe stock actions with the existing key and validates quantities', () => {
     const [item] = buildMaterialsStock([], {
         'new:order-cakes:old%20cup:123': { name: 'New cup', price: 10, category: MATERIALS_SECTION, available: true }

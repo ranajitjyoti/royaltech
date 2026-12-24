@@ -1,4 +1,5 @@
 import { normalizeName } from './catalog-records.mjs';
+import { DEFAULT_SHELF_LIFE_DAYS } from './stock-expiry.mjs';
 
 export const MATERIALS_SECTION = '🎁 Non-Food Items and Packaging';
 
@@ -72,7 +73,11 @@ export function buildMaterialsStock(records, overrides, stockRows) {
             const originalName = record.key.slice('new:order-cakes:'.length).replace(/:\d+$/, '');
             stockKeys.push(`order-cakes:${originalName}`, `order-cakes:${encodeURIComponent(normalizeName(name))}`);
         }
-        const matchedKey = stockKeys.find(key => stock.has(key));
+        const matchedKeys = [...new Set(stockKeys)].filter(key => stock.has(key));
+        if (matchedKeys.length > 1) {
+            throw new Error(`Multiple stock records match "${name}". Resolve the duplicate stock keys before updating it.`);
+        }
+        const matchedKey = matchedKeys[0];
         const price = override?.price ?? record.price;
         const priceOnRequest = record.priceOnRequest && Number(price) === 0;
         if (!priceOnRequest && (price === null || price === '' || !Number.isFinite(Number(price)) || Number(price) < 0)) {
@@ -90,6 +95,35 @@ export function buildMaterialsStock(records, overrides, stockRows) {
             recorded: matchedKey !== undefined
         }];
     }).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+
+export function attachMaterialExpiry(items, rows, shelfLives = new Map()) {
+    if (!Array.isArray(rows)) throw new Error('Invalid materials expiry response.');
+    const stock = new Map();
+    for (const row of rows) {
+        const fresh = Number(row.quantity);
+        const expired = Number(row.expired_quantity);
+        if (typeof row.product_key !== 'string' || row.quantity === null || row.expired_quantity === null
+            || !Number.isFinite(fresh) || fresh < 0 || !Number.isFinite(expired) || expired < 0
+            || stock.has(row.product_key)) {
+            throw new Error('Invalid materials expiry response.');
+        }
+        stock.set(row.product_key, { fresh, expired });
+    }
+    return items.map(item => {
+        const summary = stock.get(item.stockKey);
+        if (item.recorded && !summary) throw new Error('Missing materials expiry data.');
+        const freshQuantity = summary?.fresh ?? 0;
+        const expiredQuantity = summary?.expired ?? 0;
+        const unknownQuantity = Math.max(0, item.quantity - freshQuantity - expiredQuantity);
+        if (freshQuantity + expiredQuantity > item.quantity + 0.000001) {
+            throw new Error('Materials lots exceed the recorded stock count.');
+        }
+        return {
+            ...item, freshQuantity, expiredQuantity, unknownQuantity,
+            shelfLifeDays: shelfLives.get(item.stockKey) ?? DEFAULT_SHELF_LIFE_DAYS
+        };
+    });
 }
 
 export function buildStockPayload(selections, operation) {

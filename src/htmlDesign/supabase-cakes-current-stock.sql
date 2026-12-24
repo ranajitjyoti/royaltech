@@ -160,10 +160,7 @@ declare
     current_quantity numeric;
     lot_quantity numeric;
     stock_category text;
-    stock_received_at timestamptz := (
-        ((now() at time zone 'Asia/Kolkata')::date + time '06:00')
-        at time zone 'Asia/Kolkata'
-    );
+    stock_received_at timestamptz := now();
 begin
     if p_items is null or jsonb_typeof(p_items) <> 'array' then
         raise exception 'Stock items must be provided as an array.';
@@ -258,10 +255,7 @@ declare
     current_quantity numeric;
     lot_quantity numeric;
     quantity_to_remove numeric;
-    stock_received_at timestamptz := (
-        ((now() at time zone 'Asia/Kolkata')::date + time '06:00')
-        at time zone 'Asia/Kolkata'
-    );
+    stock_received_at timestamptz := now();
     lot record;
 begin
     if p_items is null or jsonb_typeof(p_items) <> 'array' then

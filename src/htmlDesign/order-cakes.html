@@ -1882,7 +1882,7 @@
             document.getElementById('challanReview').remove();
         }
     </script>
-    <script type="module" src="./catalog-manager.js?v=order-fruit-20261224"></script>
+    <script type="module" src="./catalog-manager.js?v=shelf-life-20261224"></script>
     <script type="module" src="./profile-menu.js?v=profile-direct-20261216"></script>
     <script>
         if (!isMaterialsView) {
@@ -1968,7 +1968,6 @@
             let isStockAdmin = false;
             let currentStockLots = [];
             const STOCK_DAY_MS = 24 * 60 * 60 * 1000;
-            const STOCK_SHELF_LIFE_MS = 3 * STOCK_DAY_MS;
 
             function openDrawer()  { cartDrawer.classList.add('open'); drawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
             function closeDrawer() { cartDrawer.classList.remove('open'); drawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
@@ -2018,7 +2017,7 @@
                     if (!Number.isFinite(receivedAt) || !Number.isFinite(quantity) || quantity <= 0) return;
 
                     const ageMs = Math.max(0, now - receivedAt);
-                    const expired = ageMs >= STOCK_SHELF_LIFE_MS;
+                    const expired = ageMs >= lot.shelf_life_days * STOCK_DAY_MS;
                     const ageTier = expired
                         ? 3
                         : ageMs > 2 * STOCK_DAY_MS

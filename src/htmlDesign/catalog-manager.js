@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 import { installCatalogAdditions, resolveProductImage } from './catalog-additions.js?v=order-fruit-20261224';
 import { getProductRecords, normalizeName } from './catalog-records.mjs';
-import { foodStockView } from './materials-stock.mjs?v=stock-cart-20261215';
+import { foodStockView } from './materials-stock.mjs?v=shelf-life-20261224';
+import { attachStockShelfLives, stockShelfLifeMap } from './stock-expiry.mjs';
 
 const SUPABASE_URL = 'https://flsfsjtyfrpdbhyauxeg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_B65tKRHEWcEnjZkfb9wvMg_u7YSmsPy';
@@ -38,6 +39,25 @@ const ADMIN_EMAILS = new Set([
 ]);
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let catalogDescriptionsAvailable = true;
+
+async function fetchStockShelfLives() {
+    const rows = [];
+    const pageSize = 1000;
+    for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase.from('cakes_stock_shelf_lives')
+            .select('product_key, shelf_life_days').order('product_key')
+            .range(from, from + pageSize - 1);
+        if (error) {
+            if (['PGRST205', '42P01'].includes(error.code)) {
+                throw new Error('Stock shelf life is not configured. Apply the stock shelf-life SQL in Supabase.');
+            }
+            throw error;
+        }
+        if (!Array.isArray(data)) throw new Error('Invalid shelf-life response.');
+        rows.push(...data);
+        if (data.length < pageSize) return stockShelfLifeMap(rows);
+    }
+}
 
 const PAGES = [
     { id: 'cakes', file: 'cakes.html', label: 'Cakes page' },
@@ -2266,6 +2286,24 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
         }
     });
 
+    document.addEventListener('cakes-stock:set-shelf-life', async event => {
+        const { productKey, days, resolve, reject } = event.detail ?? {};
+        if (typeof resolve !== 'function' || typeof reject !== 'function') return;
+        try {
+            if (!await hasStockAdminAccess()) throw new Error('Only an authorized admin can change shelf life.');
+            if (typeof productKey !== 'string' || !productKey
+                || !Number.isInteger(days) || days < 1 || days > 36500) {
+                throw new Error('Enter a shelf life from 1 to 36500 days.');
+            }
+            const { error } = await supabase.from('cakes_stock_shelf_lives')
+                .upsert({ product_key: productKey, shelf_life_days: days });
+            if (error) throw error;
+            resolve();
+        } catch (error) {
+            reject(toStockError(error, 'Could not save shelf life.'));
+        }
+    });
+
     if (isOrderCakesPage) {
         supabase.auth.onAuthStateChange(() => {
             window.setTimeout(() => {
@@ -2536,7 +2574,7 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
                     if (data.length < pageSize) return rows;
                 }
             }
-            const [stockResult, lotsResult, materialRows] = await Promise.all([
+            const [stockResult, lotsResult, materialRows, shelfLives] = await Promise.all([
                 supabase
                     .from('cakes_current_stock')
                     .select('product_key, name, price, quantity, image_url, category, updated_at')
@@ -2545,12 +2583,16 @@ if (isOrderCakesPage || isCurrentStockPage || isMissingItemsPage || isReturnItem
                     .from('cakes_current_stock_lots')
                     .select('lot_id, product_key, quantity, received_at')
                     .order('received_at', { ascending: true }),
-                (isCurrentStockPage || isOrderCakesPage) ? fetchMaterialKeys() : Promise.resolve([])
+                (isCurrentStockPage || isOrderCakesPage) ? fetchMaterialKeys() : Promise.resolve([]),
+                fetchStockShelfLives()
             ]);
             if (stockResult.error) throw stockResult.error;
             if (lotsResult.error) throw lotsResult.error;
-            const items = stockResult.data ?? [];
-            const lots = lotsResult.data ?? [];
+            const items = (stockResult.data ?? []).map(item => ({
+                ...item,
+                shelf_life_days: shelfLives.get(item.product_key) ?? 3
+            }));
+            const lots = attachStockShelfLives(lotsResult.data ?? [], shelfLives);
             resolve((isCurrentStockPage || isOrderCakesPage)
                 ? foodStockView(items, lots, materialRows) : { items, lots });
         } catch (error) {

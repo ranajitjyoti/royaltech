@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 import { getProductRecords } from './catalog-records.mjs';
-import { adjustMaterialQuantity, buildMaterialsStock, buildStockPayload, materialsWhatsAppUrl, MATERIALS_SECTION } from './materials-stock.mjs?v=materials-cart-controls-20261215';
+import { adjustMaterialQuantity, attachMaterialExpiry, buildMaterialsStock, buildStockPayload, materialsWhatsAppUrl, MATERIALS_SECTION } from './materials-stock.mjs?v=shelf-life-20261224';
+import { stockShelfLifeMap } from './stock-expiry.mjs';
 
 const supabase = createClient(
     'https://flsfsjtyfrpdbhyauxeg.supabase.co',
@@ -38,7 +39,7 @@ function setAdmin(session) {
     adminHint.hidden = isAdmin;
     addStock.hidden = !isAdmin;
     setStock.hidden = !isAdmin;
-    if (loaded && wasAdmin !== isAdmin) render();
+    if (loaded && wasAdmin !== isAdmin) void load();
     else renderCart();
 }
 
@@ -77,11 +78,20 @@ function createCard(item) {
     const name = document.createElement('h3');
     name.textContent = item.name;
     const badge = document.createElement('span');
-    badge.className = item.quantity > 0 ? 'badge' : 'badge out';
-    badge.textContent = item.quantity > 0
-        ? `Current stock: ${item.quantity.toLocaleString('en-IN', { maximumFractionDigits: 3 })}${item.unit ? ` ${item.unit}` : ''}`
+    badge.className = item.freshQuantity > 0 ? 'badge' : 'badge out';
+    badge.textContent = item.freshQuantity > 0
+        ? `Usable stock: ${item.freshQuantity.toLocaleString('en-IN', { maximumFractionDigits: 3 })}${item.unit ? ` ${item.unit}` : ''}`
         : `Out of stock: 0${item.unit ? ` ${item.unit}` : ''}`;
     info.append(name, badge);
+    if (item.expiredQuantity || item.unknownQuantity) {
+        const detail = document.createElement('p');
+        detail.className = 'detail';
+        detail.textContent = [
+            item.expiredQuantity ? `Expired: ${item.expiredQuantity}` : '',
+            item.unknownQuantity ? `Age unavailable: ${item.unknownQuantity}` : ''
+        ].filter(Boolean).join(' · ');
+        info.append(detail);
+    }
     if (!item.recorded) {
         const detail = document.createElement('p');
         detail.className = 'detail';
@@ -140,7 +150,7 @@ function createCard(item) {
         const editor = document.createElement('form');
         editor.className = 'stock-editor';
         const label = document.createElement('label');
-        label.textContent = 'Current count';
+        label.textContent = 'Total count (including expired)';
         const quantity = document.createElement('input');
         quantity.type = 'number';
         quantity.min = '0';
@@ -159,7 +169,28 @@ function createCard(item) {
             event.preventDefault();
             void saveStock([{ item, quantity: quantity.value }], 'set', false);
         });
-        more.append(summary, editor);
+        const shelfEditor = document.createElement('form');
+        shelfEditor.className = 'stock-editor';
+        const shelfLabel = document.createElement('label');
+        shelfLabel.textContent = 'Shelf life (days)';
+        const shelfInput = document.createElement('input');
+        shelfInput.type = 'number';
+        shelfInput.min = '1';
+        shelfInput.max = '36500';
+        shelfInput.step = '1';
+        shelfInput.required = true;
+        shelfInput.value = String(item.shelfLifeDays);
+        shelfInput.setAttribute('aria-label', `Shelf life in days for ${item.name}`);
+        const shelfSave = document.createElement('button');
+        shelfSave.type = 'submit';
+        shelfSave.textContent = 'Save shelf life';
+        shelfLabel.append(shelfInput);
+        shelfEditor.append(shelfLabel, shelfSave);
+        shelfEditor.addEventListener('submit', event => {
+            event.preventDefault();
+            if (shelfInput.reportValidity()) void saveShelfLife(item, Number(shelfInput.value), shelfSave);
+        });
+        more.append(summary, editor, shelfEditor);
         info.append(more);
     }
     card.append(info);
@@ -170,11 +201,12 @@ function render() {
     const query = search.value.trim().toLocaleLowerCase();
     const matches = items.filter(item => item.name.toLocaleLowerCase().includes(query));
     const groups = [
-        { id: 'in', title: 'In stock', items: matches.filter(item => item.quantity > 0) },
-        { id: 'out', title: 'Out of stock', items: matches.filter(item => item.quantity === 0) }
+        { id: 'in', title: 'In stock', items: matches.filter(item => item.freshQuantity > 0) },
+        { id: 'out', title: 'Out of stock', items: matches.filter(item => item.freshQuantity === 0) },
+        { id: 'expired', title: 'Expired', items: matches.filter(item => item.expiredQuantity > 0) }
     ];
     results.replaceChildren();
-    const visibleGroups = groups.filter(group => (filter === 'all' || filter === group.id) && group.items.length);
+    const visibleGroups = groups.filter(group => (filter === group.id || (filter === 'all' && group.id !== 'expired')) && group.items.length);
     for (const group of visibleGroups) {
         const section = document.createElement('section');
         const heading = document.createElement('h2');
@@ -197,11 +229,16 @@ async function load() {
     status.classList.remove('error');
     status.textContent = 'Loading materials stock...';
     try {
-        const [response, catalogRows, stockRows] = await Promise.all([
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        setAdmin(session);
+        const [response, catalogRows, stockRows, expiryRows, shelfRows] = await Promise.all([
             fetch('./order-cakes.html'),
             fetchAll(() => supabase.from('catalog_overrides')
                 .select('product_key, name, price, available, image_url, category')),
-            fetchAll(() => supabase.rpc('get_public_materials_stock'))
+            fetchAll(() => supabase.rpc('get_public_materials_stock')),
+            fetchAll(() => supabase.rpc('get_public_fresh_materials_stock')),
+            isAdmin ? fetchAll(() => supabase.from('cakes_stock_shelf_lives').select('product_key, shelf_life_days')) : Promise.resolve([])
         ]);
         if (!response.ok) throw new Error(`Could not load the materials catalog (HTTP ${response.status}).`);
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
@@ -215,20 +252,57 @@ async function load() {
             throw new Error('The catalog service returned invalid data.');
         }
         const overrides = Object.fromEntries(catalogRows.map(row => [row.product_key, row]));
-        items = buildMaterialsStock(records, overrides, stockRows);
+        items = attachMaterialExpiry(buildMaterialsStock(records, overrides, stockRows), expiryRows, stockShelfLifeMap(shelfRows));
         loaded = true;
         render();
         return true;
     } catch (error) {
         items = [];
         status.classList.add('error');
-        status.textContent = error?.code === 'PGRST202'
-            ? 'Materials stock is not configured. Ask an admin to run the materials stock SQL.'
+        status.textContent = ['PGRST202', 'PGRST205', '42P01'].includes(error?.code)
+            ? 'Stock expiry is not configured. Ask an admin to run the stock shelf-life SQL after the other stock scripts.'
             : 'Could not load materials stock. Please refresh and try again.';
         console.error('Could not load materials stock:', error);
         return false;
     } finally {
         refresh.disabled = false;
+    }
+}
+
+async function saveShelfLife(item, days, button) {
+    if (!isAdmin || !Number.isInteger(days) || days < 1 || days > 36500) {
+        operationStatus.classList.add('error');
+        operationStatus.textContent = 'Enter a shelf life from 1 to 36500 days and sign in as an admin.';
+        return;
+    }
+    if (items.filter(candidate => candidate.stockKey === item.stockKey).length !== 1) {
+        operationStatus.classList.add('error');
+        operationStatus.textContent = 'Multiple materials share this stock key. Resolve the duplicate before changing shelf life.';
+        return;
+    }
+    if (!item.recorded && item.key.startsWith('new:order-cakes:')) {
+        operationStatus.classList.add('error');
+        operationStatus.textContent = 'Add stock for this material before setting its shelf life.';
+        return;
+    }
+    button.disabled = true;
+    operationStatus.classList.remove('error');
+    operationStatus.textContent = 'Saving shelf life...';
+    try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!isAdminSession(session)) throw new Error('Your admin session has expired. Sign in again.');
+        const { error } = await supabase.from('cakes_stock_shelf_lives')
+            .upsert({ product_key: item.stockKey, shelf_life_days: days });
+        if (error) throw error;
+        const refreshed = await load();
+        operationStatus.classList.toggle('error', !refreshed);
+        operationStatus.textContent = refreshed ? `${item.name} shelf life saved.` : 'Shelf life was saved, but stock could not be refreshed.';
+    } catch (error) {
+        operationStatus.classList.add('error');
+        operationStatus.textContent = `Could not save shelf life: ${error.message}`;
+    } finally {
+        button.disabled = false;
     }
 }
 
@@ -426,4 +500,8 @@ filters.forEach(button => button.addEventListener('click', () => {
     if (!status.classList.contains('error') && !refresh.disabled) render();
 }));
 refresh.addEventListener('click', load);
+window.setInterval(() => {
+    if (loaded && !busy && !cartDialog.open && !results.querySelector('.more-options[open]')
+        && !document.activeElement?.matches('input')) void load();
+}, 30000);
 load();

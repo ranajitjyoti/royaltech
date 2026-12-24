@@ -77,10 +77,12 @@
             <button id="refresh" type="button">Refresh stock</button>
         </div>
         <p class="admin-hint" id="adminHint">Sign in as an admin from the profile menu to add or update stock.</p>
+        <p class="admin-hint">Admins can set shelf life in each item's More section. The default is 3 days, applied to all its stock lots.</p>
         <div class="filters" role="group" aria-label="Filter materials by stock">
             <button type="button" data-filter="all" aria-pressed="true">All</button>
             <button type="button" data-filter="in" aria-pressed="false">In stock</button>
             <button type="button" data-filter="out" aria-pressed="false">Out of stock</button>
+            <button type="button" data-filter="expired" aria-pressed="false">Expired</button>
         </div>
         <p id="status" class="status" role="status" aria-live="polite">Loading materials stock...</p>
         <p id="operationStatus" class="status" role="status" aria-live="polite"></p>
@@ -101,7 +103,7 @@
         </div>
         <p id="cartStatus" class="status" role="status" aria-live="polite"></p>
     </dialog>
-    <script type="module" src="./materials-stock.js?v=materials-cart-controls-20261215"></script>
+    <script type="module" src="./materials-stock.js?v=shelf-life-20261224"></script>
     <script type="module" src="./profile-menu.js?v=profile-direct-20261216"></script>
 </body>
 </html>
